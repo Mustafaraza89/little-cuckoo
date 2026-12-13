@@ -130,9 +130,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    await prisma.order.update({
+    const updatedOrder = await prisma.order.update({
       where: { id: createdRequest.id },
       data: { whatsappMessage: whatsappText },
+      include: { items: true },
     });
 
     const whatsappUrl = buildWhatsAppClickToChatUrl(
@@ -144,6 +145,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       orderNumber: createdRequest.orderNumber,
+      order: updatedOrder,
       whatsappUrl,
       message: 'WhatsApp order request created without reserving stock.',
     });

@@ -2,7 +2,7 @@
 
 ## Automated Live Production Server Suite (`next start -p 3099`)
 
-**Result:** **28 / 28 Assertions Passed** (isolated test variant + synthetic records cleaned up automatically after verification).
+**Result:** **31 / 31 Assertions Passed** (isolated test variant + synthetic records cleaned up automatically after verification).
 
 ### Verified Checks
 
@@ -12,6 +12,7 @@
 | Feature Flags | `/api/settings/public` & `/auth/login` HTML | Pass (`razorpayEnabled=false`, `googleAuthEnabled=false`, `gaEnabled=false`; Google button hidden; GA script absent) |
 | Auth Routes | `GET /auth/forgot-password` & `POST /api/auth/login` | Pass (`200` on forgot password, JWT issued for active admin) |
 | Security Guards | Unauthenticated `POST /api/admin/orders/create`, disabled `POST /api/payment/razorpay`, forged `POST /api/payment/razorpay/webhook` | Pass (`401`, `503 RAZORPAY_DISABLED`, `401`) |
+| 2-Step Payment Selection & Temporary Order Bill | `POST /api/checkout` (`TEMPORARY_PENDING`), `GET /order-success/[orderNumber]` & serverless fallback | Pass (`PAYMENT_PENDING`, `stockDeducted=false`, HTTP `200`, Single-Page Bill rendered) |
 | Channel Sync: Website COD | `POST /api/checkout` (qty `2` on isolated QA variant stock `10`) | Pass (Stock `10 -> 8`) |
 | Channel Sync: Phone Manual Order | `POST /api/admin/orders/create` (`PHONE_CALL`, price override `400`, qty `3`, ₹500 partial payment) | Pass (`PARTIALLY_PAID`, stock `8 -> 5`, offline customer has `customerType='OFFLINE'`, `email=null`, `emailVerified=false`) |
 | Partial Payment Balance Collection | `PUT /api/orders/[orderNumber]` (`action: 'RECORD_PAYMENT'`) | Pass (`paymentStatus` automatically flipped to `PAID`) |

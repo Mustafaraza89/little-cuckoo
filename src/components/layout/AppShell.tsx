@@ -26,21 +26,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const cartCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <div className="min-h-screen flex flex-col bg-vanilla-100">
-      <Header
-        cartCount={cartCount}
-        wishlistCount={wishlistCount}
-        onOpenCart={openCart}
-        onOpenSearch={() => setSearchOpen(true)}
-      />
+    <div className="min-h-screen flex flex-col bg-vanilla-100 print:bg-white">
+      <div className="print:hidden">
+        <Header
+          cartCount={cartCount}
+          wishlistCount={wishlistCount}
+          onOpenCart={openCart}
+          onOpenSearch={() => setSearchOpen(true)}
+        />
+      </div>
 
       <main className="flex-1">{children}</main>
 
-      <Footer />
-
-      <CartDrawer />
-      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
-      <FloatingWhatsAppButton />
+      <div className="print:hidden">
+        <Footer />
+        <CartDrawer />
+        <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+        <FloatingWhatsAppButton />
+      </div>
     </div>
   );
 }

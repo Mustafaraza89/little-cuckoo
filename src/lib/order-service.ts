@@ -78,7 +78,16 @@ export interface UnifiedOrderInput {
   priceOverrideNote?: string | null;
   whatsappMessage?: string | null;
   payment?: {
-    method: 'CASH' | 'COD' | 'MANUAL_UPI' | 'BANK_TRANSFER' | 'SHOP_CARD' | 'RAZORPAY' | 'RAZORPAY_LINK' | 'WHATSAPP';
+    method:
+      | 'CASH'
+      | 'COD'
+      | 'MANUAL_UPI'
+      | 'BANK_TRANSFER'
+      | 'SHOP_CARD'
+      | 'RAZORPAY'
+      | 'RAZORPAY_LINK'
+      | 'WHATSAPP'
+      | 'TEMPORARY_PENDING';
     amountReceived?: number;
     transactionRef?: string;
     notes?: string;
@@ -329,7 +338,10 @@ export async function createUnifiedOrder(input: UnifiedOrderInput) {
     initialAmountPaid = requestedAmountPaid;
   }
 
-  const paymentStatus = derivePaymentStatus(totalAmount, initialAmountPaid);
+  const paymentStatus =
+    paymentMethod === 'TEMPORARY_PENDING'
+      ? 'PAYMENT_PENDING'
+      : derivePaymentStatus(totalAmount, initialAmountPaid);
 
   const prefixMap: Record<OrderSource, string> = {
     WEBSITE: 'LC',
@@ -467,7 +479,14 @@ export async function createUnifiedOrder(input: UnifiedOrderInput) {
         orderSource: input.orderSource,
         fulfillmentType: input.fulfillmentType || (isWalkIn ? 'WALK_IN_IMMEDIATE' : 'COURIER_SHIPPING'),
         paymentMethod,
-        paymentProvider: isManualPaymentMethod ? 'MANUAL' : 'RAZORPAY',
+        paymentProvider:
+          paymentMethod === 'TEMPORARY_PENDING'
+            ? 'PENDING_GATEWAY'
+            : paymentMethod === 'WHATSAPP'
+            ? 'WHATSAPP'
+            : isManualPaymentMethod
+            ? 'MANUAL'
+            : 'RAZORPAY',
         paymentStatus,
         courierName: isWalkIn ? 'In-Store' : input.courierName || settings.shippingTax.primaryCourier || 'Delhivery Express',
         trackingNumber: input.trackingNumber || null,

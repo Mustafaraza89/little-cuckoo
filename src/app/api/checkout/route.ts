@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const {
       items,
       shippingAddress,
-      paymentMethod = 'COD', // COD | RAZORPAY
+      paymentMethod = 'COD', // COD | RAZORPAY | TEMPORARY_PENDING
       couponCode,
       notes,
     } = body;
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
             success: false,
             code: 'RAZORPAY_DISABLED',
             error:
-              'Online payment (Razorpay) is currently pending activation. Please choose Cash on Delivery (COD) or Order via WhatsApp.',
+              'Online payment (Razorpay) is currently pending activation. Choose Cash on Delivery, WhatsApp, or Temporary Order Confirmation.',
           },
           { status: 403 }
         );
@@ -49,17 +49,20 @@ export async function POST(req: NextRequest) {
         { success: false, error: 'Cash on Delivery is currently disabled.' },
         { status: 403 }
       );
-    } else if (paymentMethod !== 'COD') {
+    } else if (!['COD', 'TEMPORARY_PENDING'].includes(paymentMethod)) {
       return NextResponse.json(
         { success: false, error: 'Unsupported payment method selected.' },
         { status: 400 }
       );
     }
 
+    const actionMode =
+      paymentMethod === 'RAZORPAY' || paymentMethod === 'TEMPORARY_PENDING' ? 'CREATE' : 'CONFIRM';
+
     const order = await createUnifiedOrder({
       orderSource: 'WEBSITE',
       fulfillmentType: 'COURIER_SHIPPING',
-      actionMode: paymentMethod === 'RAZORPAY' ? 'CREATE' : 'CONFIRM',
+      actionMode,
       customerId: user?.userId || null,
       customer: {
         name: shippingAddress.fullName,
@@ -72,9 +75,17 @@ export async function POST(req: NextRequest) {
         quantity: Number(i.quantity || 1),
       })),
       couponCode: couponCode || null,
-      adminNotes: notes || null,
+      adminNotes:
+        paymentMethod === 'TEMPORARY_PENDING'
+          ? `${notes ? notes + ' | ' : ''}Temporary checkout confirmation (online gateway pending integration)`
+          : notes || null,
       payment: {
-        method: paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'COD',
+        method:
+          paymentMethod === 'RAZORPAY'
+            ? 'RAZORPAY'
+            : paymentMethod === 'TEMPORARY_PENDING'
+            ? 'TEMPORARY_PENDING'
+            : 'COD',
       },
     });
 
@@ -100,9 +111,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       requiresGateway: false,
+      isTemporary: paymentMethod === 'TEMPORARY_PENDING',
       orderNumber: order.orderNumber,
       order,
-      message: 'Order placed with Cash on Delivery',
+      message:
+        paymentMethod === 'TEMPORARY_PENDING'
+          ? 'Temporary order placed with pending payment status.'
+          : 'Order placed with Cash on Delivery',
     });
   } catch (error: any) {
     console.error('Checkout error:', error);
