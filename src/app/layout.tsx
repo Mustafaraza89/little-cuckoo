@@ -90,8 +90,8 @@ export default async function RootLayout({
           </CartProvider>
         </StoreSettingsProvider>
         <GoogleAnalytics
-          measurementId={settings.analytics.gaMeasurementId}
-          enabled={settings.analytics.gaEnabled}
+          measurementId={settings.analytics.gaMeasurementId || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || ''}
+          enabled={Boolean(settings.analytics.gaEnabled && process.env.GA_ENABLED === 'true')}
           consentRequired={settings.analytics.consentRequired}
         />
       </body>

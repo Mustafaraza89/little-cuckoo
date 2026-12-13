@@ -35,19 +35,20 @@ export async function POST(req: NextRequest) {
           passwordHash: randomPass,
           role: 'CUSTOMER', // Strictly CUSTOMER — Google OAuth never elevates to ADMIN
           isActive: true,
+          emailVerified: true,
         },
       });
-    } else if (!user.isActive) {
+    } else if (!user.isActive || !user.emailVerified) {
       user = await prisma.user.update({
         where: { id: user.id },
-        data: { isActive: true },
+        data: { isActive: true, emailVerified: true },
       });
     }
 
     // Never elevate role on login; issue customer-safe app session cookie
     const token = signToken({
       userId: user.id,
-      email: user.email,
+      email: user.email || email,
       role: user.role === 'CUSTOMER' ? 'CUSTOMER' : 'CUSTOMER', // Force CUSTOMER context for OAuth login
       name: user.name,
     });

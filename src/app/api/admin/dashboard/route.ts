@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/auth';
+import { roundMoney } from '@/lib/order-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,26 +12,31 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Live counts & aggregates
     const [
       totalProducts,
-      totalOrders,
       totalCustomers,
-      orders,
+      allOrders,
       lowStockVariants,
       recentOrders,
       categories,
     ] = await Promise.all([
       prisma.product.count({ where: { status: 'PUBLISHED' } }),
-      prisma.order.count(),
       prisma.user.count({ where: { role: 'CUSTOMER' } }),
       prisma.order.findMany({
-        where: { paymentStatus: 'PAID' },
-        select: { totalAmount: true, createdAt: true, status: true },
+        select: {
+          totalAmount: true,
+          amountPaid: true,
+          amountRefunded: true,
+          orderSource: true,
+          status: true,
+          paymentStatus: true,
+          createdAt: true,
+        },
       }),
       prisma.productVariant.findMany({
         where: { stock: { lte: 10 } },
         include: { product: true },
+        orderBy: { stock: 'asc' },
         take: 10,
       }),
       prisma.order.findMany({
@@ -45,30 +51,70 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
-    const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-    const pendingOrdersCount = await prisma.order.count({ where: { status: 'PENDING' } });
-    const processingOrdersCount = await prisma.order.count({ where: { status: 'PROCESSING' } });
-    const deliveredOrdersCount = await prisma.order.count({ where: { status: 'DELIVERED' } });
+    const pendingStatuses = new Set([
+      'DRAFT',
+      'PENDING',
+      'PENDING_CONFIRMATION',
+      'REQUEST_CREATED',
+      'AWAITING_CONFIRMATION',
+      'AWAITING_PAYMENT',
+    ]);
+    const excludedStatuses = new Set(['CANCELLED', 'RETURNED', 'DRAFT']);
 
-    // Group sales by day/recent
+    let netSales = 0;
+    let paymentsReceived = 0;
+    let outstandingBalance = 0;
+    let refundsTotal = 0;
+    let pendingOrders = 0;
+    let processingOrders = 0;
+    let deliveredOrders = 0;
+
+    const channelBreakdown: Record<string, { count: number; sales: number }> = {
+      WEBSITE: { count: 0, sales: 0 },
+      WHATSAPP: { count: 0, sales: 0 },
+      PHONE_CALL: { count: 0, sales: 0 },
+      WALK_IN: { count: 0, sales: 0 },
+      MANUAL_ADMIN: { count: 0, sales: 0 },
+    };
+
     const salesByDate: Record<string, number> = {};
-    for (const o of orders) {
-      const dateKey = o.createdAt.toISOString().split('T')[0];
-      salesByDate[dateKey] = (salesByDate[dateKey] || 0) + o.totalAmount;
+
+    for (const o of allOrders) {
+      if (pendingStatuses.has(o.status)) pendingOrders += 1;
+      if (o.status === 'PROCESSING') processingOrders += 1;
+      if (o.status === 'DELIVERED') deliveredOrders += 1;
+      refundsTotal = roundMoney(refundsTotal + (o.amountRefunded || 0));
+
+      const ch = channelBreakdown[o.orderSource] ? o.orderSource : 'MANUAL_ADMIN';
+      channelBreakdown[ch].count += 1;
+
+      if (!excludedStatuses.has(o.status)) {
+        netSales = roundMoney(netSales + o.totalAmount);
+        paymentsReceived = roundMoney(paymentsReceived + o.amountPaid);
+        outstandingBalance = roundMoney(outstandingBalance + Math.max(0, o.totalAmount - o.amountPaid));
+        channelBreakdown[ch].sales = roundMoney(channelBreakdown[ch].sales + o.totalAmount);
+
+        const dateKey = o.createdAt.toISOString().split('T')[0];
+        salesByDate[dateKey] = roundMoney((salesByDate[dateKey] || 0) + o.totalAmount);
+      }
     }
 
     return NextResponse.json({
       success: true,
       stats: {
-        totalRevenue,
-        totalOrders,
+        totalRevenue: netSales,
+        paymentsReceived,
+        outstandingBalance,
+        refundsTotal,
+        totalOrders: allOrders.length,
         totalCustomers,
         totalProducts,
-        pendingOrders: pendingOrdersCount,
-        processingOrders: processingOrdersCount,
-        deliveredOrders: deliveredOrdersCount,
+        pendingOrders,
+        processingOrders,
+        deliveredOrders,
         lowStockCount: lowStockVariants.length,
       },
+      channelBreakdown,
       lowStockVariants,
       recentOrders,
       categories,

@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Lock, Mail, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
-import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import GoogleSignInButton, { isGoogleAuthEnabled } from '@/components/auth/GoogleSignInButton';
 
 function LoginForm() {
   const router = useRouter();
@@ -101,7 +101,12 @@ function LoginForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-charcoal-700 mb-1">Password *</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-charcoal-700">Password *</label>
+              <Link href="/auth/forgot-password" className="text-[11px] font-semibold text-strawberry-600 hover:underline">
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-cocoa-300 absolute left-3.5 top-3" />
               <input
@@ -132,16 +137,20 @@ function LoginForm() {
           </button>
         </form>
 
-        <div className="relative my-3">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-cocoa-500/10"></div>
-          </div>
-          <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
-            <span className="bg-white px-3 text-cocoa-400 font-bold">Or</span>
-          </div>
-        </div>
+        {isGoogleAuthEnabled && (
+          <>
+            <div className="relative my-3">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-cocoa-500/10"></div>
+              </div>
+              <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
+                <span className="bg-white px-3 text-cocoa-400 font-bold">Or</span>
+              </div>
+            </div>
 
-        <GoogleSignInButton redirectTo="/account" label="Sign in with Google" />
+            <GoogleSignInButton redirectTo="/account" label="Sign in with Google" />
+          </>
+        )}
 
         <div className="pt-4 border-t border-cocoa-500/10 text-center text-xs text-cocoa-500">
           <span>New to Little Cuckoo? </span>

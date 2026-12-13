@@ -13,15 +13,19 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  passwordHash  String
-  name          String
-  phone         String?
-  role          String    @default("CUSTOMER") // SUPER_ADMIN, ADMIN, PRODUCT_MANAGER, ORDER_MANAGER, CUSTOMER
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  email          String?   @unique
+  passwordHash   String?
+  name           String
+  phone          String?
+  alternatePhone String?   @map("alternate_phone")
+  customerType   String    @default("ONLINE") @map("customer_type")
+  emailVerified  Boolean   @default(false) @map("email_verified")
+  notes          String?
+  role           String    @default("CUSTOMER") // SUPER_ADMIN, ADMIN, PRODUCT_MANAGER, ORDER_MANAGER, CUSTOMER
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   addresses     Address[]
   orders        Order[]
@@ -152,10 +156,15 @@ model ProductVariant {
 
 model InventoryTransaction {
   id              String         @id @default(cuid())
+  productId       String?        @map("product_id")
   variantId       String         @map("variant_id")
   variant         ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
   type            String         // RESTOCK, ORDER_DEDUCT, ORDER_CANCEL_RESTORE, RETURN_RESTORE, MANUAL_ADJUST
   quantityChange  Int            @map("quantity_change")
+  orderId         String?        @map("order_id")
+  orderSource     String?        @map("order_source")
+  adminId         String?        @map("admin_id")
+  reason          String?
   notes           String?
   createdAt       DateTime       @default(now()) @map("created_at")
 
@@ -200,54 +209,120 @@ model Order {
   shippingAddress   String      @map("shipping_address")
   billingAddress    String?     @map("billing_address")
 
-  subtotal          Float
-  discount          Float       @default(0)
-  shippingFee       Float       @default(0) @map("shipping_fee")
-  taxAmount         Float       @default(0) @map("tax_amount")
-  totalAmount       Float       @map("total_amount")
-  couponCode        String?     @map("coupon_code")
+  subtotal           Float
+  discount           Float       @default(0)
+  shippingFee        Float       @default(0) @map("shipping_fee")
+  taxAmount          Float       @default(0) @map("tax_amount")
+  totalAmount        Float       @map("total_amount")
+  amountPaid         Float       @default(0) @map("amount_paid")
+  amountRefunded     Float       @default(0) @map("amount_refunded")
+  shippingWaived     Boolean     @default(false) @map("shipping_waived")
+  couponCode         String?     @map("coupon_code")
+  priceOverrideNote  String?     @map("price_override_note")
 
-  status            String      @default("PENDING")
-  orderSource       String      @default("WEBSITE") @map("order_source")
-  paymentMethod     String      @default("RAZORPAY") @map("payment_method")
-  paymentProvider   String?     @map("payment_provider")
-  paymentStatus     String      @default("PENDING")  @map("payment_status")
-  paymentVerifiedAt DateTime?   @map("payment_verified_at")
-  razorpayOrderId   String?     @map("razorpay_order_id")
-  razorpayPaymentId String?     @map("razorpay_payment_id")
-  whatsappMessage   String?     @map("whatsapp_message")
+  status             String      @default("PENDING")
+  orderSource        String      @default("WEBSITE") @map("order_source")
+  fulfillmentType    String      @default("COURIER_SHIPPING") @map("fulfillment_type")
+  paymentMethod      String      @default("COD") @map("payment_method")
+  paymentProvider    String?     @map("payment_provider")
+  paymentStatus      String      @default("UNPAID")  @map("payment_status")
+  paymentVerifiedAt  DateTime?   @map("payment_verified_at")
+  razorpayOrderId    String?     @map("razorpay_order_id")
+  razorpayPaymentId  String?     @map("razorpay_payment_id")
+  whatsappMessage    String?     @map("whatsapp_message")
+  stockDeducted      Boolean     @default(false) @map("stock_deducted")
+  createdByAdminId   String?     @map("created_by_admin_id")
+  createdByAdminName String?     @map("created_by_admin_name")
 
-  trackingNumber    String?     @map("tracking_number")
-  courierName       String?     @map("courier_name")
-  estimatedDelivery DateTime?   @map("estimated_delivery")
-  invoiceNumber     String?     @map("invoice_number")
+  trackingNumber     String?     @map("tracking_number")
+  courierName        String?     @map("courier_name")
+  estimatedDelivery  DateTime?   @map("estimated_delivery")
+  invoiceNumber      String?     @map("invoice_number")
+  deliveryNotes      String?     @map("delivery_notes")
+  adminNotes         String?     @map("admin_notes")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
 
-  adminNotes        String?     @map("admin_notes")
-  createdAt         DateTime    @default(now()) @map("created_at")
-  updatedAt         DateTime    @updatedAt @map("updated_at")
-
-  items             OrderItem[]
+  items              OrderItem[]
+  payments           OrderPayment[]
+  statusHistory      OrderStatusHistory[]
 
   @@map("orders")
 }
 
 model OrderItem {
-  id           String         @id @default(cuid())
-  orderId      String         @map("order_id")
-  order        Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId    String         @map("product_id")
-  product      Product        @relation(fields: [productId], references: [id])
-  variantId    String         @map("variant_id")
-  variant      ProductVariant @relation(fields: [variantId], references: [id])
-  productTitle String         @map("product_title")
-  variantTitle String         @map("variant_title")
-  sku          String
-  unitPrice    Float          @map("unit_price")
-  quantity     Int
-  totalPrice   Float          @map("total_price")
-  createdAt    DateTime       @default(now()) @map("created_at")
+  id                String         @id @default(cuid())
+  orderId           String         @map("order_id")
+  order             Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId         String         @map("product_id")
+  product           Product        @relation(fields: [productId], references: [id])
+  variantId         String         @map("variant_id")
+  variant           ProductVariant @relation(fields: [variantId], references: [id])
+  productTitle      String         @map("product_title")
+  variantTitle      String         @map("variant_title")
+  sku               String
+  originalUnitPrice Float?         @map("original_unit_price")
+  unitPrice         Float          @map("unit_price")
+  discountAmount    Float          @default(0) @map("discount_amount")
+  taxAmount         Float          @default(0) @map("tax_amount")
+  quantity          Int
+  totalPrice        Float          @map("total_price")
+  priceOverridden   Boolean        @default(false) @map("price_overridden")
+  overrideReason    String?        @map("override_reason")
+  createdAt         DateTime       @default(now()) @map("created_at")
 
   @@map("order_items")
+}
+
+model OrderPayment {
+  id                String   @id @default(cuid())
+  orderId           String   @map("order_id")
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount            Float
+  currency          String   @default("INR")
+  paymentMethod     String   @map("payment_method")
+  provider          String   @default("MANUAL")
+  status            String   @default("PAID")
+  isGatewayVerified Boolean  @default(false) @map("is_gateway_verified")
+  transactionRef    String?  @map("transaction_ref")
+  gatewayOrderId    String?  @map("gateway_order_id")
+  gatewayPaymentId  String?  @unique @map("gateway_payment_id")
+  notes             String?
+  receivedBy        String?  @map("received_by")
+  recordedByAdminId String?  @map("recorded_by_admin_id")
+  paidAt            DateTime @default(now()) @map("paid_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@map("order_payments")
+}
+
+model OrderStatusHistory {
+  id               String   @id @default(cuid())
+  orderId          String   @map("order_id")
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus       String?  @map("from_status")
+  toStatus         String   @map("to_status")
+  changedByAdminId String?  @map("changed_by_admin_id")
+  changedByName    String?  @map("changed_by_name")
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@map("order_status_history")
+}
+
+model PaymentWebhookEvent {
+  id            String   @id @default(cuid())
+  provider      String   @default("RAZORPAY")
+  eventId       String   @unique @map("event_id")
+  eventType     String   @map("event_type")
+  orderNumber   String?  @map("order_number")
+  paymentId     String?  @map("payment_id")
+  amountInPaise Int?     @map("amount_in_paise")
+  payload       String
+  processed     Boolean  @default(false)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("payment_webhook_events")
 }
 
 model Coupon {

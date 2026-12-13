@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getUserFromRequest } from '@/lib/auth';
-import { generateInvoiceNumber } from '@/lib/utils';
 import { BRAND } from '@/lib/constants';
 import { getStoreSettings } from '@/lib/site-config';
+import { createUnifiedOrder, roundMoney } from '@/lib/order-service';
 import {
   buildCartWhatsAppMessage,
   buildProductWhatsAppMessage,
@@ -31,13 +31,15 @@ export async function POST(req: NextRequest) {
 
     const settings = await getStoreSettings();
     if (!settings.whatsapp.enableOrdering) {
-      return NextResponse.json({ success: false, error: 'WhatsApp ordering is currently disabled by store settings.' }, { status: 403 });
+      return NextResponse.json(
+        { success: false, error: 'WhatsApp ordering is currently disabled by store settings.' },
+        { status: 403 }
+      );
     }
 
-    // Re-validate product variants and stock availability on server
+    // Re-validate published product visibility & stock before opening click-to-chat
     let computedSubtotal = 0;
     const validatedItems: any[] = [];
-
     for (const item of items) {
       const qty = Math.max(1, parseInt(String(item.quantity || 1), 10));
       const variant = await prisma.productVariant.findUnique({
@@ -62,47 +64,39 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const unitPrice = variant.product.salePrice || variant.product.regularPrice;
-      const lineTotal = unitPrice * qty;
-      computedSubtotal += lineTotal;
-
-      validatedItems.push({
-        variant,
-        unitPrice,
-        quantity: qty,
-        lineTotal,
-      });
+      const unitPrice = roundMoney(variant.product.salePrice || variant.product.regularPrice);
+      computedSubtotal += roundMoney(unitPrice * qty);
+      validatedItems.push({ variant, unitPrice, quantity: qty });
     }
 
-    // Discount & Shipping calculation
-    let computedDiscount = 0;
-    if (couponCode) {
-      const code = String(couponCode).trim().toUpperCase();
-      const coupon = await prisma.coupon.findUnique({ where: { code } });
-      if (coupon && coupon.isActive) {
-        if (coupon.discountType === 'PERCENTAGE') {
-          computedDiscount = Math.round(computedSubtotal * (coupon.discountValue / 100));
-          if (coupon.maxDiscount && computedDiscount > coupon.maxDiscount) {
-            computedDiscount = coupon.maxDiscount;
-          }
-        } else {
-          computedDiscount = coupon.discountValue;
-        }
-      }
-    }
+    // Create unified pending WhatsApp order request (zero stock deduction until Admin confirms!)
+    const createdRequest = await createUnifiedOrder({
+      orderSource: 'WHATSAPP',
+      fulfillmentType: 'COURIER_SHIPPING',
+      actionMode: 'CREATE',
+      customerId: user?.userId || null,
+      customer: {
+        name: customerName || user?.name || 'WhatsApp Guest Shopper',
+        phone: phone || 'WhatsApp Inquiry',
+        email: user?.email || null,
+      },
+      shippingAddress: {
+        fullName: customerName || user?.name || 'WhatsApp Guest Shopper',
+        phone: phone || 'WhatsApp Inquiry',
+        street: 'Address to be confirmed via WhatsApp',
+        city: settings.brand.city,
+        state: settings.brand.state,
+        postalCode: settings.brand.pincode,
+      },
+      items: items.map((i: any) => ({
+        variantId: i.variantId,
+        quantity: Math.max(1, parseInt(String(i.quantity || 1), 10)),
+      })),
+      couponCode: couponCode || null,
+      payment: { method: 'WHATSAPP' },
+    });
 
-    const freeThresh = settings.shippingTax.freeShippingThreshold || BRAND.freeShippingThreshold;
-    const stdFee = settings.shippingTax.standardShippingFee ?? BRAND.standardShippingFee;
-    const shippingFee = computedSubtotal >= freeThresh ? 0 : stdFee;
-    const taxableAmount = Math.max(0, computedSubtotal - computedDiscount);
-    const gstRate = (settings.shippingTax.defaultGstPercent || 5) / 100;
-    const taxAmount = Math.round(taxableAmount * gstRate * 100) / 100;
-    const totalAmount = taxableAmount + shippingFee;
-
-    const orderNumber = `LC-WA-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
-    const invoiceNumber = generateInvoiceNumber(orderNumber);
-
-    // Build dynamic WhatsApp message using configured template
+    // Build dynamic WhatsApp click-to-chat message using verified order numbers & configured template
     let whatsappText = '';
     if (sourceMode === 'PRODUCT' && validatedItems.length === 1) {
       const vItem = validatedItems[0];
@@ -119,7 +113,7 @@ export async function POST(req: NextRequest) {
     } else {
       whatsappText = buildCartWhatsAppMessage({
         template: settings.whatsapp.cartMessageTemplate,
-        orderRef: orderNumber,
+        orderRef: createdRequest.orderNumber,
         items: validatedItems.map((vi) => ({
           title: vi.variant.product.title,
           sku: vi.variant.sku,
@@ -128,48 +122,17 @@ export async function POST(req: NextRequest) {
           quantity: vi.quantity,
           price: vi.unitPrice,
         })),
-        subtotal: computedSubtotal,
-        discount: computedDiscount,
-        shippingFee,
-        taxAmount,
-        total: totalAmount,
+        subtotal: createdRequest.subtotal,
+        discount: createdRequest.discount,
+        shippingFee: createdRequest.shippingFee,
+        taxAmount: createdRequest.taxAmount,
+        total: createdRequest.totalAmount,
       });
     }
 
-    // Create NON-CONFIRMED WhatsApp order request. IMPORTANT: Do NOT deduct stock until Admin confirms!
-    const createdRequest = await prisma.order.create({
-      data: {
-        orderNumber,
-        invoiceNumber,
-        userId: user?.userId || null,
-        guestEmail: user?.email || null,
-        customerName: customerName || user?.name || 'WhatsApp Guest Shopper',
-        phone: phone || 'WhatsApp Inquiry',
-        shippingAddress: JSON.stringify({ note: 'Address to be confirmed via WhatsApp' }),
-        subtotal: computedSubtotal,
-        discount: computedDiscount,
-        shippingFee,
-        taxAmount,
-        totalAmount,
-        couponCode: couponCode || null,
-        status: 'REQUEST_CREATED',
-        orderSource: 'WHATSAPP',
-        paymentMethod: 'WHATSAPP',
-        paymentStatus: 'PENDING',
-        whatsappMessage: whatsappText,
-        items: {
-          create: validatedItems.map((vi) => ({
-            productId: vi.variant.productId,
-            variantId: vi.variant.id,
-            productTitle: vi.variant.product.title,
-            variantTitle: `${vi.variant.size} / ${vi.variant.colorName}`,
-            sku: vi.variant.sku,
-            unitPrice: vi.unitPrice,
-            quantity: vi.quantity,
-            totalPrice: vi.lineTotal,
-          })),
-        },
-      },
+    await prisma.order.update({
+      where: { id: createdRequest.id },
+      data: { whatsappMessage: whatsappText },
     });
 
     const whatsappUrl = buildWhatsAppClickToChatUrl(
@@ -186,6 +149,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('WhatsApp order request error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
   }
 }

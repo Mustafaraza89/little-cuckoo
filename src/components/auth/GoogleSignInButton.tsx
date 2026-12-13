@@ -8,6 +8,9 @@ interface GoogleSignInButtonProps {
   label?: string;
 }
 
+export const isGoogleAuthEnabled =
+  process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === 'true' && isSupabaseConfigured;
+
 export default function GoogleSignInButton({
   redirectTo = '/account',
   label = 'Continue with Google',
@@ -15,9 +18,14 @@ export default function GoogleSignInButton({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Keep Google button completely hidden until owner enables NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true
+  if (!isGoogleAuthEnabled || !supabase) {
+    return null;
+  }
+
   const handleGoogleSignIn = async () => {
     if (!isSupabaseConfigured || !supabase) {
-      setError('Google Sign-In requires Supabase credentials to be configured.');
+      setError('Google Sign-In requires Supabase and Google OAuth credentials.');
       return;
     }
 
@@ -70,9 +78,7 @@ export default function GoogleSignInButton({
         <span>{loading ? 'Opening Google...' : label}</span>
       </button>
 
-      {error && (
-        <p className="text-[11px] text-rose-600 text-center">{error}</p>
-      )}
+      {error && <p className="text-[11px] text-rose-600 text-center">{error}</p>}
     </div>
   );
 }

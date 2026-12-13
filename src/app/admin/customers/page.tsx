@@ -45,11 +45,18 @@ export default async function AdminCustomersPage() {
                 return (
                   <tr key={c.id} className="hover:bg-vanilla-50 transition-colors">
                     <td className="py-3 px-4 font-bold text-charcoal-700">
-                      {c.name}
+                      <span>{c.name}</span>
+                      <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        c.customerType === 'OFFLINE'
+                          ? 'bg-orange-100 text-orange-800'
+                          : 'bg-sky-100 text-sky-800'
+                      }`}>
+                        {c.customerType || 'ONLINE'}
+                      </span>
                     </td>
 
                     <td className="py-3 px-4">
-                      <p className="text-cocoa-700 font-medium">{c.email}</p>
+                      <p className="text-cocoa-700 font-medium">{c.email || 'Offline Customer (No Email)'}</p>
                       <p className="text-cocoa-500 text-[11px]">{c.phone || 'No phone'}</p>
                     </td>
 

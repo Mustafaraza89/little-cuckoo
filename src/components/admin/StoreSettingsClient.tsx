@@ -34,7 +34,11 @@ interface RedirectRule {
 
 interface EnvStatus {
   razorpayConfigured: boolean;
-  youpiConfigured: boolean;
+  razorpayEnabled: boolean;
+  razorpayEnvironment: 'Not Configured' | 'Test' | 'Live';
+  razorpayWebhookConfigured: boolean;
+  googleAuthEnabled: boolean;
+  gaEnabled: boolean;
   resendConfigured: boolean;
   supabaseConnected: boolean;
 }
@@ -282,15 +286,26 @@ export default function StoreSettingsClient({
 
         {activeTab === 'analytics' && (
           <div className="space-y-4">
-            <h2 className="font-serif text-lg text-charcoal-700">4. Google Analytics 4 (GA4)</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-serif text-lg text-charcoal-700">4. Google Analytics 4 (GA4)</h2>
+              <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${envStatus.gaEnabled && settings.analytics.gaEnabled ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
+                {envStatus.gaEnabled && settings.analytics.gaEnabled ? 'Active' : 'Code Ready / Measurement ID Pending'}
+              </span>
+            </div>
             <p className="text-cocoa-500">
-              Enter your owner-provided GA4 Measurement ID (e.g. <code>G-XXXXXXXXXX</code>). Development/localhost traffic and PII (emails, phones, OTPs) are automatically excluded.
+              Enter your owner-provided GA4 Measurement ID (e.g. <code>G-XXXXXXXXXX</code>). Development/localhost traffic, admin sessions, and PII (names, emails, phones, OTPs) are automatically excluded. Manual phone/walk-in orders stay in Supabase Reports and are never misreported as browser conversions.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="GA4 Measurement ID" value={settings.analytics.gaMeasurementId} placeholder="G-XXXXXXXXXX" onChange={(v) => updateField('analytics', 'gaMeasurementId', v)} />
             </div>
             <Toggle label="Enable GA4 eCommerce Tracking" checked={settings.analytics.gaEnabled} onChange={(v) => updateField('analytics', 'gaEnabled', v)} />
             <Toggle label="Show Cookie Consent Banner Before Analytics" checked={settings.analytics.consentRequired} onChange={(v) => updateField('analytics', 'consentRequired', v)} />
+            <div className="p-3.5 rounded-2xl bg-vanilla-100 border border-cocoa-500/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-semibold text-charcoal-700">Google Login (OAuth) Status:</span>
+              <span className={`px-2.5 py-0.5 rounded-full font-bold ${envStatus.googleAuthEnabled ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
+                {envStatus.googleAuthEnabled ? 'Enabled (Supabase Provider Active)' : 'Code Ready / Configuration Pending'}
+              </span>
+            </div>
             <SaveButton saving={saving} onClick={() => handleSaveSection('analytics')} />
           </div>
         )}
@@ -356,29 +371,61 @@ export default function StoreSettingsClient({
 
         {activeTab === 'payment' && (
           <div className="space-y-4">
-            <h2 className="font-serif text-lg text-charcoal-700">7. Payment Gateway Configuration</h2>
-            <div className="p-4 rounded-2xl bg-vanilla-100 border border-cocoa-500/10 space-y-2">
-              <p className="font-bold text-charcoal-700">Server Secret Environment Readiness (Read-Only)</p>
-              <div className="flex flex-wrap gap-3 text-[11px]">
+            <h2 className="font-serif text-lg text-charcoal-700">7. Razorpay Payment Gateway Configuration</h2>
+            <div className="p-4 rounded-2xl bg-vanilla-100 border border-cocoa-500/10 space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[11px]">
+                <div className="bg-white p-2.5 rounded-xl border border-cocoa-500/10">
+                  <span className="text-cocoa-400 block">Payment Provider</span>
+                  <strong className="text-charcoal-700">Razorpay (Official SDK)</strong>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-cocoa-500/10">
+                  <span className="text-cocoa-400 block">Configuration Status</span>
+                  <strong className={envStatus.razorpayConfigured ? 'text-emerald-700' : 'text-amber-700'}>
+                    {envStatus.razorpayConfigured ? 'Keys Present' : 'Pending Credentials'}
+                  </strong>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-cocoa-500/10">
+                  <span className="text-cocoa-400 block">Activation Status</span>
+                  <strong className={envStatus.razorpayEnabled ? 'text-emerald-700' : 'text-amber-700'}>
+                    {envStatus.razorpayEnabled ? 'Enabled' : 'Disabled'}
+                  </strong>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-cocoa-500/10">
+                  <span className="text-cocoa-400 block">Environment</span>
+                  <strong className="text-charcoal-700">{envStatus.razorpayEnvironment}</strong>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-cocoa-500/10">
+                  <span className="text-cocoa-400 block">Webhook Status</span>
+                  <strong className={envStatus.razorpayWebhookConfigured ? 'text-emerald-700' : 'text-amber-700'}>
+                    {envStatus.razorpayWebhookConfigured ? 'Secret Configured' : 'Pending'}
+                  </strong>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-cocoa-500/10">
+                  <span className="text-cocoa-400 block">Verification Status</span>
+                  <strong className={envStatus.razorpayEnabled ? 'text-emerald-700' : 'text-amber-700'}>
+                    {envStatus.razorpayEnabled ? 'Ready' : 'Not Tested (Pending Keys)'}
+                  </strong>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3 text-[11px] pt-1">
                 <EnvBadge label="Razorpay Keys" ok={envStatus.razorpayConfigured} />
-                <EnvBadge label="YouPI PG Server Keys" ok={envStatus.youpiConfigured} />
+                <EnvBadge label="Webhook Secret" ok={envStatus.razorpayWebhookConfigured} />
                 <EnvBadge label="Supabase Connection" ok={envStatus.supabaseConnected} />
               </div>
               <p className="text-[11px] text-cocoa-500">
-                API secrets and webhook signing keys must ONLY be configured in Vercel / <code>.env.local</code> environment variables, never stored in public database rows.
+                Set <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>, <code>RAZORPAY_WEBHOOK_SECRET</code>, and <code>RAZORPAY_ENABLED=true</code> in Vercel / <code>.env.local</code> only after owner approval. Webhook URL: <code>/api/payment/razorpay/webhook</code>.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-bold text-charcoal-700 mb-1">Online Gateway Mode</label>
                 <select
-                  value={settings.payment.onlineProvider}
+                  value={settings.payment.onlineProvider === 'RAZORPAY' ? 'RAZORPAY' : 'DISABLED'}
                   onChange={(e) => updateField('payment', 'onlineProvider', e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-cocoa-500/20 bg-white"
                 >
-                  <option value="DISABLED">Disabled (Pending Gate 4/5 Approval)</option>
-                  <option value="RAZORPAY">Razorpay (Requires Verified API Keys)</option>
-                  <option value="YOUPI_PG">YouPI PG (Requires Gate 4 Approval + VPS Host)</option>
+                  <option value="DISABLED">Disabled (Pending Razorpay Credentials)</option>
+                  <option value="RAZORPAY">Razorpay (Requires Verified API Keys &amp; RAZORPAY_ENABLED=true)</option>
                 </select>
               </div>
               <Field

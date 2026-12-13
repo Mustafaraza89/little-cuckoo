@@ -56,7 +56,8 @@ export default function GoogleAnalytics({
   };
 
   const validGaId = /^G-[A-Z0-9]+$/i.test(measurementId || '');
-  const shouldLoadScript = enabled && validGaId && !isLocalHost && consentState === 'granted';
+  const isAdminRoute = Boolean(pathname?.startsWith('/admin'));
+  const shouldLoadScript = enabled && validGaId && !isLocalHost && !isAdminRoute && consentState === 'granted';
 
   return (
     <>

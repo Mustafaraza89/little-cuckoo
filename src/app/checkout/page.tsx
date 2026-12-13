@@ -48,7 +48,7 @@ export default function CheckoutPage() {
     notes: '',
   });
 
-  const onlineAvailable = settings.payment.onlineProvider !== 'DISABLED';
+  const onlineAvailable = Boolean(settings.payment.razorpayEnabled) && settings.payment.onlineProvider === 'RAZORPAY';
   const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'COD'>(
     onlineAvailable ? 'RAZORPAY' : 'COD'
   );
@@ -298,7 +298,7 @@ export default function CheckoutPage() {
                   </label>
                 ) : (
                   <div className="p-3.5 rounded-2xl bg-vanilla-100 border border-cocoa-500/15 text-[11px] text-cocoa-600">
-                    Online UPI / Card gateway is pending merchant verification (Gate 4/5). Please choose <strong>Cash on Delivery (COD)</strong> or <strong>Order via WhatsApp</strong> below.
+                    Online payment (Razorpay UPI / Cards / Netbanking) is currently unavailable while merchant activation is pending. Please place your order via <strong>Cash on Delivery (COD)</strong> or <strong>Order via WhatsApp</strong> below.
                   </div>
                 )}
 

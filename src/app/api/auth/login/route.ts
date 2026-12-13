@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       where: { email: email.toLowerCase().trim() },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       return NextResponse.json({ success: false, error: 'Invalid credentials' }, { status: 401 });
     }
 
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
 
     const token = signToken({
       userId: user.id,
-      email: user.email,
+      email: user.email || '',
       role: user.role,
       name: user.name,
     });

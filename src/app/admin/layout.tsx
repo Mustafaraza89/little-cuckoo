@@ -29,7 +29,8 @@ import {
   Star,
   BarChart3,
   ShieldAlert,
-  MessageSquare
+  MessageSquare,
+  PlusCircle
 } from 'lucide-react';
 import { BRAND } from '@/lib/constants';
 
@@ -38,6 +39,7 @@ const ADMIN_NAV = [
   { label: 'Products & Catalog', href: '/admin/products', icon: Package },
   { label: 'Category Hierarchy', href: '/admin/categories', icon: FolderTree },
   { label: 'Orders & Shipments', href: '/admin/orders', icon: ShoppingBag },
+  { label: 'Create Manual Order', href: '/admin/orders/create', icon: PlusCircle },
   { label: 'Inventory & Stock', href: '/admin/inventory', icon: Layers },
   { label: 'Customers', href: '/admin/customers', icon: Users },
   { label: 'Customer Enquiries', href: '/admin/enquiries', icon: MessageSquare },
@@ -153,7 +155,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="min-h-screen bg-vanilla-50 flex flex-col md:flex-row text-charcoal-700">
       {/* Mobile Top App Bar (<768px) */}
-      <div className="md:hidden bg-white border-b border-cocoa-500/10 px-3 py-2.5 flex items-center justify-between sticky top-0 z-40 shadow-xs">
+      <div className="md:hidden print:hidden bg-white border-b border-cocoa-500/10 px-3 py-2.5 flex items-center justify-between sticky top-0 z-40 shadow-xs">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -209,7 +211,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-cocoa-500/10 flex flex-col transform transition-transform duration-250 ease-out md:static md:translate-x-0 ${
+        className={`print:hidden fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-cocoa-500/10 flex flex-col transform transition-transform duration-250 ease-out md:static md:translate-x-0 ${
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
@@ -292,7 +294,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Main Admin Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Desktop/Tablet Header Bar */}
-        <header className="hidden md:flex items-center justify-between bg-white border-b border-cocoa-500/10 px-6 lg:px-8 py-3.5 sticky top-0 z-30 shadow-xs">
+        <header className="hidden md:flex print:hidden items-center justify-between bg-white border-b border-cocoa-500/10 px-6 lg:px-8 py-3.5 sticky top-0 z-30 shadow-xs">
           {/* Breadcrumbs & Title */}
           <div className="flex items-center gap-2 text-xs">
             <Link href="/admin" className="text-cocoa-400 hover:text-strawberry-500 transition-colors">

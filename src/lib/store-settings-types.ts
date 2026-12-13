@@ -54,7 +54,8 @@ export interface StoreSettingsPayload {
   };
   payment: {
     codEnabled: boolean;
-    onlineProvider: 'DISABLED' | 'RAZORPAY' | 'YOUPI_PG';
+    onlineProvider: 'DISABLED' | 'RAZORPAY';
+    razorpayEnabled?: boolean;
     prepaidDiscountPercent: number;
     requireAdminBankReconciliation: boolean;
   };

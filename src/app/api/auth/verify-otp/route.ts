@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     if (email) {
       await prisma.user.updateMany({
         where: { email: email.toLowerCase().trim() },
-        data: { isActive: true },
+        data: { isActive: true, emailVerified: true },
       });
     }
 

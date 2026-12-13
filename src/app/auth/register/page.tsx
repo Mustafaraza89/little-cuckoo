@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Lock, Mail, User, Phone, ArrowRight, AlertCircle } from 'lucide-react';
-import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import GoogleSignInButton, { isGoogleAuthEnabled } from '@/components/auth/GoogleSignInButton';
 import OtpVerification from '@/components/auth/OtpVerification';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -178,16 +178,20 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div className="relative my-3">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-cocoa-500/10"></div>
-          </div>
-          <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
-            <span className="bg-white px-3 text-cocoa-400 font-bold">Or</span>
-          </div>
-        </div>
+        {isGoogleAuthEnabled && (
+          <>
+            <div className="relative my-3">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-cocoa-500/10"></div>
+              </div>
+              <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
+                <span className="bg-white px-3 text-cocoa-400 font-bold">Or</span>
+              </div>
+            </div>
 
-        <GoogleSignInButton redirectTo="/account" label="Sign up with Google" />
+            <GoogleSignInButton redirectTo="/account" label="Sign up with Google" />
+          </>
+        )}
 
         <div className="pt-4 border-t border-cocoa-500/10 text-center text-xs text-cocoa-500">
           <span>Already have an account? </span>
