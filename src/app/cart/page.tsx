@@ -17,6 +17,8 @@ import {
 import { useCart } from '@/context/CartContext';
 import { formatPrice } from '@/lib/utils';
 import { BRAND } from '@/lib/constants';
+import SafeImage from '@/components/ui/SafeImage';
+import WhatsAppOrderButton from '@/components/whatsapp/WhatsAppOrderButton';
 
 export default function CartPage() {
   const {
@@ -112,7 +114,7 @@ export default function CartPage() {
               <div key={item.id} className="py-5 first:pt-0 last:pb-0 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-vanilla-200 shrink-0">
-                    <Image src={item.imageUrl} alt={item.title} fill className="object-cover" />
+                    <SafeImage src={item.imageUrl} alt={item.title} fill className="object-cover" />
                   </div>
                   <div>
                     <Link href={`/product/${item.slug}`} className="font-serif text-sm font-semibold text-charcoal-700 hover:text-strawberry-500">
@@ -221,13 +223,29 @@ export default function CartPage() {
             </div>
           </div>
 
-          <Link
-            href="/checkout"
-            className="w-full py-3.5 rounded-full bg-strawberry-400 hover:bg-strawberry-500 text-white font-bold text-sm shadow-pill transition-all flex items-center justify-center gap-2"
-          >
-            <span>Proceed to Checkout</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="space-y-3">
+            <Link
+              href="/checkout"
+              className="w-full py-3.5 rounded-full bg-strawberry-400 hover:bg-strawberry-500 text-white font-bold text-sm shadow-pill transition-all flex items-center justify-center gap-2"
+            >
+              <span>Proceed to Checkout</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+
+            <WhatsAppOrderButton
+              sourceMode="CART"
+              items={items.map((i) => ({
+                variantId: i.variantId,
+                sku: i.sku,
+                quantity: i.quantity,
+                title: i.title,
+                price: i.price,
+              }))}
+              couponCode={couponCode}
+              label="Order Complete Bag via WhatsApp"
+              className="rounded-full"
+            />
+          </div>
         </div>
       </div>
     </div>

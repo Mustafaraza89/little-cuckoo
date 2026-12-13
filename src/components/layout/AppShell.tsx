@@ -6,6 +6,7 @@ import Header from './Header';
 import Footer from './Footer';
 import CartDrawer from '../cart/CartDrawer';
 import SearchModal from '../ui/SearchModal';
+import FloatingWhatsAppButton from '../whatsapp/FloatingWhatsAppButton';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 
@@ -17,7 +18,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { wishlistCount } = useWishlist();
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // If on admin routes, render ONLY children - completely clean and isolated admin experience
+  // If on admin routes, render ONLY children - completely isolated admin experience
   if (isAdmin) {
     return <>{children}</>;
   }
@@ -39,6 +40,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <CartDrawer />
       <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      <FloatingWhatsAppButton />
     </div>
   );
 }

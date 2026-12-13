@@ -1,23 +1,63 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, Sparkles } from 'lucide-react';
-import { BRAND } from '@/lib/constants';
+import { Mail, Phone, MapPin, Clock, Send, CheckCircle2, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
+import { useStoreSettings } from '@/context/StoreSettingsContext';
+import { trackGaEvent } from '@/lib/analytics';
 
 export default function ContactPage() {
+  const settings = useStoreSettings();
   const [submitted, setSubmitted] = useState(false);
+  const [enquiryId, setEnquiryId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
     subject: 'Order & Sizing Inquiry',
+    orderNumber: '',
     message: '',
+    website: '', // hidden honeypot
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setError('');
+    setLoading(true);
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Could not submit your inquiry. Please try again.');
+      }
+
+      trackGaEvent('contact_form_submit', {
+        subject: formData.subject,
+      });
+
+      setEnquiryId(data.enquiryId);
+      setSubmitted(true);
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        subject: 'Order & Sizing Inquiry',
+        orderNumber: '',
+        message: '',
+        website: '',
+      });
+    } catch (err: any) {
+      setError(err.message || 'Submission failed. Please verify your details.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -40,18 +80,18 @@ export default function ContactPage() {
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-vanilla-100 rounded-3xl p-6 sm:p-8 border border-cocoa-500/10 space-y-6 shadow-soft">
             <h2 className="font-serif text-xl text-charcoal-700">
-              Manufacturing & Corporate HQ
+              Manufacturing &amp; Corporate HQ
             </h2>
 
             <div className="space-y-4 text-xs text-charcoal-700">
               <div className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-strawberry-500 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold text-charcoal-700">{BRAND.legalName}</p>
-                  <p className="text-cocoa-500">{BRAND.address.line1}, {BRAND.address.road}</p>
-                  <p className="text-cocoa-500">{BRAND.address.city}, {BRAND.address.state} — {BRAND.address.pincode}</p>
+                  <p className="font-bold text-charcoal-700">{settings.brand.legalName}</p>
+                  <p className="text-cocoa-500">{settings.brand.addressLine1}, {settings.brand.addressRoad}</p>
+                  <p className="text-cocoa-500">{settings.brand.city}, {settings.brand.state} — {settings.brand.pincode}</p>
                   <span className="inline-block mt-1 font-mono text-[10px] bg-white px-2 py-0.5 rounded border border-cocoa-500/10 text-cocoa-600">
-                    GSTIN: {BRAND.gstin}
+                    GSTIN: {settings.brand.gstin}
                   </span>
                 </div>
               </div>
@@ -59,9 +99,9 @@ export default function ContactPage() {
               <div className="flex items-center gap-3">
                 <Phone className="w-5 h-5 text-strawberry-500 shrink-0" />
                 <div>
-                  <p className="font-bold">Customer Helpline & WhatsApp</p>
-                  <a href={`tel:${BRAND.phone}`} className="text-cocoa-500 hover:text-strawberry-600 font-mono">
-                    {BRAND.phone}
+                  <p className="font-bold">Customer Helpline &amp; WhatsApp</p>
+                  <a href={`tel:${settings.general.supportPhone}`} className="text-cocoa-500 hover:text-strawberry-600 font-mono">
+                    {settings.general.supportPhone}
                   </a>
                 </div>
               </div>
@@ -70,8 +110,8 @@ export default function ContactPage() {
                 <Mail className="w-5 h-5 text-strawberry-500 shrink-0" />
                 <div>
                   <p className="font-bold">Official Email Support</p>
-                  <a href={`mailto:${BRAND.email}`} className="text-cocoa-500 hover:text-strawberry-600">
-                    {BRAND.email}
+                  <a href={`mailto:${settings.general.supportEmail}`} className="text-cocoa-500 hover:text-strawberry-600">
+                    {settings.general.supportEmail}
                   </a>
                 </div>
               </div>
@@ -80,7 +120,7 @@ export default function ContactPage() {
                 <Clock className="w-5 h-5 text-strawberry-500 shrink-0" />
                 <div>
                   <p className="font-bold">Operating Hours</p>
-                  <p className="text-cocoa-500">Monday to Saturday: 9:30 AM – 7:00 PM IST</p>
+                  <p className="text-cocoa-500">{settings.whatsapp.workingHours}</p>
                 </div>
               </div>
             </div>
@@ -104,21 +144,32 @@ export default function ContactPage() {
               <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h3 className="font-serif text-2xl text-charcoal-700">Thank you for reaching out!</h3>
+              <h2 className="font-serif text-2xl text-charcoal-700">Thank you for reaching out!</h2>
               <p className="text-xs text-cocoa-500 max-w-sm mx-auto">
-                Our care team at Rajkot has received your message and will respond within 24 business hours.
+                Your inquiry{enquiryId ? ` (Ref: ${enquiryId.slice(-8).toUpperCase()})` : ''} has been logged with our Rajkot care team. We will respond within 24 business hours.
               </p>
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}
-                className="py-2.5 px-6 rounded-full bg-vanilla-200 hover:bg-strawberry-400 hover:text-white text-charcoal-700 text-xs font-bold transition-all"
+                className="py-2.5 px-6 rounded-full bg-vanilla-200 hover:bg-strawberry-400 hover:text-white text-charcoal-700 text-xs font-bold transition-all cursor-pointer"
               >
                 Send Another Inquiry
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5 text-xs">
-              <h3 className="font-serif text-xl text-charcoal-700 mb-2">Send Us a Direct Message</h3>
+              <h2 className="font-serif text-xl text-charcoal-700 mb-2">Send Us a Direct Message</h2>
+
+              {/* Honeypot trap */}
+              <input
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={formData.website}
+                onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                className="hidden"
+                aria-hidden="true"
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -126,6 +177,7 @@ export default function ContactPage() {
                   <input
                     type="text"
                     required
+                    minLength={2}
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="Priya Patel"
@@ -146,7 +198,7 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-cocoa-700 mb-1">Contact Phone</label>
+                  <label className="block font-bold text-cocoa-700 mb-1">Phone Number (Optional)</label>
                   <input
                     type="tel"
                     value={formData.phone}
@@ -157,16 +209,28 @@ export default function ContactPage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-cocoa-700 mb-1">Subject</label>
+                  <label className="block font-bold text-cocoa-700 mb-1">Order Number (Optional)</label>
+                  <input
+                    type="text"
+                    value={formData.orderNumber}
+                    onChange={(e) => setFormData({ ...formData, orderNumber: e.target.value })}
+                    placeholder="e.g. LC-2026-..."
+                    className="w-full px-3.5 py-2.5 bg-vanilla-50 border border-cocoa-500/15 rounded-xl focus:outline-none focus:border-strawberry-400"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-cocoa-700 mb-1">Subject *</label>
                   <select
                     value={formData.subject}
                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                     className="w-full px-3.5 py-2.5 bg-vanilla-50 border border-cocoa-500/15 rounded-xl focus:outline-none focus:border-strawberry-400"
                   >
-                    <option value="Order & Sizing Inquiry">Order & Sizing Inquiry</option>
-                    <option value="Shipping & Delivery Status">Shipping & Delivery Status</option>
-                    <option value="Bulk & Gift Hamper Customization">Bulk & Gift Hamper Customization</option>
-                    <option value="Feedback & Craftsmanship">Feedback & Craftsmanship</option>
+                    <option value="Order & Sizing Inquiry">Order &amp; Sizing Inquiry</option>
+                    <option value="Shipping & Delivery Status">Shipping &amp; Delivery Status</option>
+                    <option value="Return / Exchange Request">Return / Exchange Request</option>
+                    <option value="Bulk & Gift Hamper Customization">Bulk &amp; Gift Hamper Customization</option>
+                    <option value="Feedback & Craftsmanship">Feedback &amp; Craftsmanship</option>
                   </select>
                 </div>
               </div>
@@ -176,19 +240,37 @@ export default function ContactPage() {
                 <textarea
                   rows={4}
                   required
+                  minLength={10}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  placeholder="Share details about the baby's age or your query..."
+                  placeholder="Share details about the baby's age, sizing, or your query..."
                   className="w-full px-3.5 py-2.5 bg-vanilla-50 border border-cocoa-500/15 rounded-xl focus:outline-none focus:border-strawberry-400"
                 />
               </div>
 
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
               <button
                 type="submit"
-                className="py-3 px-8 rounded-full bg-strawberry-400 hover:bg-strawberry-500 text-white font-bold text-xs shadow-pill transition-all flex items-center gap-2"
+                disabled={loading}
+                className="py-3 px-8 rounded-full bg-strawberry-400 hover:bg-strawberry-500 disabled:opacity-50 text-white font-bold text-xs shadow-pill transition-all flex items-center gap-2 cursor-pointer"
               >
-                <Send className="w-4 h-4" />
-                <span>Submit Message</span>
+                {loading ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Sending Inquiry...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Submit Message</span>
+                  </>
+                )}
               </button>
             </form>
           )}

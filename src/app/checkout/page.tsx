@@ -17,6 +17,9 @@ import {
   ChevronLeft
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
+import { useStoreSettings } from '@/context/StoreSettingsContext';
+import WhatsAppOrderButton from '@/components/whatsapp/WhatsAppOrderButton';
+import { trackGaEvent, trackPurchaseOnce } from '@/lib/analytics';
 import { formatPrice } from '@/lib/utils';
 import { BRAND } from '@/lib/constants';
 
@@ -30,6 +33,7 @@ const INDIAN_STATES = [
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const settings = useStoreSettings();
   const { items, subtotal, discount, shippingFee, taxAmount, total, couponCode, clearCart } = useCart();
 
   const [formData, setFormData] = useState({
@@ -44,12 +48,34 @@ export default function CheckoutPage() {
     notes: '',
   });
 
-  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'COD'>('RAZORPAY');
+  const onlineAvailable = settings.payment.onlineProvider !== 'DISABLED';
+  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'COD'>(
+    onlineAvailable ? 'RAZORPAY' : 'COD'
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // 5% extra discount for prepaid Razorpay UPI
-  const prepaidDiscount = paymentMethod === 'RAZORPAY' ? Math.round((subtotal - discount) * (BRAND.prepaidDiscountPercent / 100)) : 0;
+  React.useEffect(() => {
+    if (items.length > 0) {
+      trackGaEvent('begin_checkout', {
+        currency: 'INR',
+        value: total,
+        items: items.map((i) => ({
+          item_id: i.sku,
+          item_name: i.title,
+          item_variant: `${i.size} / ${i.colorName}`,
+          price: i.price,
+          quantity: i.quantity,
+        })),
+      });
+    }
+  }, []);
+
+  // Extra discount for prepaid online gateway when enabled
+  const prepaidDiscount =
+    paymentMethod === 'RAZORPAY' && onlineAvailable
+      ? Math.round((subtotal - discount) * ((settings.payment.prepaidDiscountPercent || BRAND.prepaidDiscountPercent) / 100))
+      : 0;
   const finalPayable = Math.max(0, total - prepaidDiscount);
 
   if (items.length === 0) {
@@ -89,6 +115,20 @@ export default function CheckoutPage() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to place order');
       }
+
+      trackPurchaseOnce(
+        data.orderNumber,
+        finalPayable,
+        items.map((i) => ({
+          item_id: i.sku,
+          item_name: i.title,
+          item_variant: `${i.size} / ${i.colorName}`,
+          price: i.price,
+          quantity: i.quantity,
+        })),
+        taxAmount,
+        shippingFee
+      );
 
       // Success
       clearCart();
@@ -223,68 +263,75 @@ export default function CheckoutPage() {
               <h2 className="font-serif text-xl text-charcoal-700">3. Select Payment Method</h2>
 
               <div className="space-y-3">
-                {/* Razorpay Option */}
-                <label
-                  className={`flex items-start gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all ${
-                    paymentMethod === 'RAZORPAY'
-                      ? 'border-strawberry-400 bg-strawberry-50/50 shadow-xs'
-                      : 'border-cocoa-500/15 hover:border-cocoa-500/30'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="RAZORPAY"
-                    checked={paymentMethod === 'RAZORPAY'}
-                    onChange={() => setPaymentMethod('RAZORPAY')}
-                    className="mt-1 text-strawberry-500 focus:ring-strawberry-400"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-strawberry-500" />
-                        <span className="font-bold text-xs sm:text-sm text-charcoal-700">
-                          Prepaid UPI / Cards / NetBanking (Razorpay)
+                {onlineAvailable ? (
+                  <label
+                    className={`flex items-start gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                      paymentMethod === 'RAZORPAY'
+                        ? 'border-strawberry-400 bg-strawberry-50/50 shadow-xs'
+                        : 'border-cocoa-500/15 hover:border-cocoa-500/30'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="RAZORPAY"
+                      checked={paymentMethod === 'RAZORPAY'}
+                      onChange={() => setPaymentMethod('RAZORPAY')}
+                      className="mt-1 text-strawberry-500 focus:ring-strawberry-400"
+                    />
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <CreditCard className="w-4 h-4 text-strawberry-500" />
+                          <span className="font-bold text-xs sm:text-sm text-charcoal-700">
+                            Prepaid Online Payment ({settings.payment.onlineProvider})
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                          Extra {settings.payment.prepaidDiscountPercent}% OFF
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                        ⚡ Extra 5% OFF
-                      </span>
+                      <p className="text-[11px] text-cocoa-500 mt-1">
+                        Verified server-side payment gateway checkout.
+                      </p>
                     </div>
-                    <p className="text-[11px] text-cocoa-500 mt-1">
-                      Pay instantly via Google Pay, PhonePe, Paytm, Debit/Credit Card, or NetBanking. Instant dispatch priority.
-                    </p>
+                  </label>
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-vanilla-100 border border-cocoa-500/15 text-[11px] text-cocoa-600">
+                    Online UPI / Card gateway is pending merchant verification (Gate 4/5). Please choose <strong>Cash on Delivery (COD)</strong> or <strong>Order via WhatsApp</strong> below.
                   </div>
-                </label>
+                )}
 
                 {/* Cash on Delivery Option */}
-                <label
-                  className={`flex items-start gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all ${
-                    paymentMethod === 'COD'
-                      ? 'border-strawberry-400 bg-strawberry-50/50 shadow-xs'
-                      : 'border-cocoa-500/15 hover:border-cocoa-500/30'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="COD"
-                    checked={paymentMethod === 'COD'}
-                    onChange={() => setPaymentMethod('COD')}
-                    className="mt-1 text-strawberry-500 focus:ring-strawberry-400"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <Banknote className="w-4 h-4 text-cocoa-500" />
-                      <span className="font-bold text-xs sm:text-sm text-charcoal-700">
-                        Cash on Delivery (COD)
-                      </span>
+                {settings.payment.codEnabled && (
+                  <label
+                    className={`flex items-start gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                      paymentMethod === 'COD'
+                        ? 'border-strawberry-400 bg-strawberry-50/50 shadow-xs'
+                        : 'border-cocoa-500/15 hover:border-cocoa-500/30'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="COD"
+                      checked={paymentMethod === 'COD'}
+                      onChange={() => setPaymentMethod('COD')}
+                      className="mt-1 text-strawberry-500 focus:ring-strawberry-400"
+                    />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <Banknote className="w-4 h-4 text-cocoa-500" />
+                        <span className="font-bold text-xs sm:text-sm text-charcoal-700">
+                          Cash on Delivery (COD)
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-cocoa-500 mt-1">
+                        Pay upon delivery. Verified with our team before dispatch.
+                      </p>
                     </div>
-                    <p className="text-[11px] text-cocoa-500 mt-1">
-                      Pay cash upon delivery. Verified via phone SMS before dispatch.
-                    </p>
-                  </div>
-                </label>
+                  </label>
+                )}
               </div>
 
               {error && (
@@ -351,15 +398,33 @@ export default function CheckoutPage() {
           </div>
 
           {/* Submit Button */}
-          <button
-            type="submit"
-            form="checkout-form"
-            disabled={loading}
-            className="w-full py-4 rounded-full bg-strawberry-400 hover:bg-strawberry-500 disabled:opacity-50 text-white font-bold text-sm shadow-pill transition-all flex items-center justify-center gap-2 transform active:scale-98"
-          >
-            <Lock className="w-4 h-4" />
-            <span>{loading ? 'Processing Order...' : `Place Order • ${formatPrice(finalPayable)}`}</span>
-          </button>
+          <div className="space-y-3">
+            <button
+              type="submit"
+              form="checkout-form"
+              disabled={loading || (!settings.payment.codEnabled && !onlineAvailable)}
+              className="w-full py-4 rounded-full bg-strawberry-400 hover:bg-strawberry-500 disabled:opacity-50 text-white font-bold text-sm shadow-pill transition-all flex items-center justify-center gap-2 transform active:scale-98 cursor-pointer"
+            >
+              <Lock className="w-4 h-4" />
+              <span>{loading ? 'Processing Order...' : `Place Order • ${formatPrice(finalPayable)}`}</span>
+            </button>
+
+            <WhatsAppOrderButton
+              sourceMode="CART"
+              items={items.map((i) => ({
+                variantId: i.variantId,
+                sku: i.sku,
+                quantity: i.quantity,
+                title: i.title,
+                price: i.price,
+              }))}
+              couponCode={couponCode}
+              customerName={formData.fullName}
+              phone={formData.phone}
+              label="Or Send Order Request via WhatsApp"
+              className="rounded-full"
+            />
+          </div>
 
           <p className="text-[11px] text-center text-cocoa-300">
             🔒 256-bit SSL encrypted. Compliant with Indian Consumer Protection (E-Commerce) Rules.

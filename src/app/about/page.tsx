@@ -1,17 +1,26 @@
 import React from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
-import { ShieldCheck, Heart, Leaf, Sparkles, MapPin, Award } from 'lucide-react';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
+import { buildPageMetadata } from '@/lib/seo';
+import { ShieldCheck, Heart, Leaf, Sparkles, MapPin } from 'lucide-react';
 import { BRAND } from '@/lib/constants';
 
-export const metadata = {
-  title: 'Our Story & Rajkot Craftsmanship | Little Cuckoo',
-  description: 'Learn about Little Cuckoo and our in-house manufacturing unit Anant Garments in Rajkot, Gujarat.',
-};
+export const metadata = buildPageMetadata({
+  title: 'Our Story | Little Cuckoo Baby Clothing',
+  description:
+    'Learn about Little Cuckoo and our in-house organic baby garment manufacturing unit Anant Garments in Rajkot, Gujarat.',
+  path: '/about',
+});
 
 export default function AboutPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-16">
+      <Breadcrumbs
+        items={[
+          { name: 'Home', path: '/' },
+          { name: 'Our Story', path: '/about' },
+        ]}
+      />
       {/* Hero Header */}
       <div className="text-center max-w-3xl mx-auto space-y-4">
         <span className="text-xs font-bold text-strawberry-500 uppercase tracking-widest">

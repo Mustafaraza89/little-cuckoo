@@ -25,10 +25,11 @@ export default function GoogleSignInButton({
       setLoading(true);
       setError(null);
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const callbackUrl = `${origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`;
       const { error: signInError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${origin}${redirectTo}`,
+          redirectTo: callbackUrl,
         },
       });
 

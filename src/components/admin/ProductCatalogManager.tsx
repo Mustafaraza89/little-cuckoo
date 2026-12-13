@@ -64,6 +64,9 @@ interface Product {
   status: string;
   categoryId: string;
   category: Category;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  ogImageUrl?: string | null;
   flipkartUrl?: string | null;
   flipkartListingLabel?: string | null;
   images: ProductImage[];
@@ -104,6 +107,9 @@ export default function ProductCatalogManager({ initialProducts, categories }: P
     isNewArrival: true,
     isBestSeller: false,
     status: 'PUBLISHED',
+    seoTitle: '',
+    seoDescription: '',
+    ogImageUrl: '',
     flipkartUrl: '',
     flipkartListingLabel: 'Also on Flipkart',
     primaryImageUrl: 'https://images.unsplash.com/photo-1515488764276-beab7607c1e6?auto=format&fit=crop&w=800&q=85',
@@ -133,6 +139,9 @@ export default function ProductCatalogManager({ initialProducts, categories }: P
       isNewArrival: true,
       isBestSeller: false,
       status: 'PUBLISHED',
+      seoTitle: '',
+      seoDescription: '',
+      ogImageUrl: '',
       flipkartUrl: '',
       flipkartListingLabel: 'Also on Flipkart',
       primaryImageUrl: 'https://images.unsplash.com/photo-1515488764276-beab7607c1e6?auto=format&fit=crop&w=800&q=85',
@@ -170,6 +179,9 @@ export default function ProductCatalogManager({ initialProducts, categories }: P
       isNewArrival: p.isNewArrival,
       isBestSeller: p.isBestSeller,
       status: p.status,
+      seoTitle: p.seoTitle || '',
+      seoDescription: p.seoDescription || '',
+      ogImageUrl: p.ogImageUrl || '',
       flipkartUrl: p.flipkartUrl || '',
       flipkartListingLabel: p.flipkartListingLabel || 'Also on Flipkart',
       primaryImageUrl: p.images[0]?.url || 'https://images.unsplash.com/photo-1515488764276-beab7607c1e6?auto=format&fit=crop&w=800&q=85',
@@ -689,6 +701,36 @@ export default function ProductCatalogManager({ initialProducts, categories }: P
                   <p className="text-[10px] text-amber-800/80">
                     When provided, customers will see a verified "Buy on Flipkart" button on this garment&apos;s product details page.
                   </p>
+                </div>
+
+                {/* Product SEO Metadata */}
+                <div className="sm:col-span-2 p-4 bg-vanilla-100/80 border border-cocoa-500/15 rounded-2xl space-y-2.5">
+                  <label className="font-bold text-charcoal-700 text-xs block">
+                    Search Engine Optimization (SEO) Overrides (Optional)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      value={formData.seoTitle}
+                      onChange={(e) => setFormData({ ...formData, seoTitle: e.target.value })}
+                      placeholder="Custom SEO Meta Title"
+                      className="w-full px-3 py-2 bg-white border border-cocoa-500/15 rounded-xl focus:outline-none focus:border-strawberry-400 text-xs"
+                    />
+                    <input
+                      type="url"
+                      value={formData.ogImageUrl}
+                      onChange={(e) => setFormData({ ...formData, ogImageUrl: e.target.value })}
+                      placeholder="Custom OG Sharing Image URL (HTTPS)"
+                      className="w-full px-3 py-2 bg-white border border-cocoa-500/15 rounded-xl focus:outline-none focus:border-strawberry-400 text-xs"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={formData.seoDescription}
+                    onChange={(e) => setFormData({ ...formData, seoDescription: e.target.value })}
+                    placeholder="Custom Meta Description (up to 155 characters)..."
+                    className="w-full px-3 py-2 bg-white border border-cocoa-500/15 rounded-xl focus:outline-none focus:border-strawberry-400 text-xs"
+                  />
                 </div>
 
                 {/* Description */}

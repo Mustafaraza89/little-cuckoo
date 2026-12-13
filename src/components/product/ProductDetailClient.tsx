@@ -23,13 +23,16 @@ import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { formatPrice, calculateDiscountPercent } from '@/lib/utils';
 import ProductCard from '@/components/ui/ProductCard';
+import WhatsAppOrderButton from '@/components/whatsapp/WhatsAppOrderButton';
+import { trackGaEvent } from '@/lib/analytics';
 
 interface ProductDetailClientProps {
   product: any;
   relatedProducts: any[];
+  canonicalUrl?: string;
 }
 
-export default function ProductDetailClient({ product, relatedProducts }: ProductDetailClientProps) {
+export default function ProductDetailClient({ product, relatedProducts, canonicalUrl }: ProductDetailClientProps) {
   const router = useRouter();
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
@@ -50,6 +53,23 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
   const discountPercent = calculateDiscountPercent(product.regularPrice, product.salePrice);
   const displayPrice = product.salePrice || product.regularPrice;
 
+  // Fire GA4 view_item once on product detail mount
+  useEffect(() => {
+    trackGaEvent('view_item', {
+      currency: 'INR',
+      value: displayPrice,
+      items: [
+        {
+          item_id: product.sku,
+          item_name: product.title,
+          item_category: product.category?.name,
+          price: displayPrice,
+          quantity: 1,
+        },
+      ],
+    });
+  }, [product.sku, product.title, product.category?.name, displayPrice]);
+
   // Sticky bottom action bar trigger on mobile scroll
   useEffect(() => {
     const handleScroll = () => {
@@ -59,8 +79,10 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const outOfStock = !activeVariant || activeVariant.stock <= 0;
+
   const handleAddToCart = () => {
-    if (!activeVariant) return;
+    if (!activeVariant || activeVariant.stock < quantity) return;
     addItem({
       productId: product.id,
       variantId: activeVariant.id,
@@ -74,6 +96,19 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
       regularPrice: product.regularPrice,
       imageUrl: currentImage.url,
       quantity,
+    });
+    trackGaEvent('add_to_cart', {
+      currency: 'INR',
+      value: displayPrice * quantity,
+      items: [
+        {
+          item_id: activeVariant.sku,
+          item_name: product.title,
+          item_variant: `${activeVariant.size} / ${activeVariant.colorName}`,
+          price: displayPrice,
+          quantity,
+        },
+      ],
     });
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 2000);
@@ -281,13 +316,16 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
               <button
                 type="button"
                 onClick={handleAddToCart}
-                className={`flex-1 py-3 px-6 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-pill transition-all transform active:scale-98 ${
+                disabled={outOfStock}
+                className={`flex-1 py-3 px-6 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-pill transition-all transform active:scale-98 disabled:opacity-50 ${
                   isAdded
                     ? 'bg-emerald-600 text-white'
                     : 'bg-strawberry-400 hover:bg-strawberry-500 text-white'
                 }`}
               >
-                {isAdded ? (
+                {outOfStock ? (
+                  <span>Currently Out of Stock</span>
+                ) : isAdded ? (
                   <>
                     <Check className="w-4 h-4" />
                     <span>Added to Bag!</span>
@@ -305,10 +343,30 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
             <button
               type="button"
               onClick={handleBuyNow}
-              className="w-full py-3 px-6 rounded-2xl bg-charcoal-700 hover:bg-charcoal-900 text-white font-bold text-xs sm:text-sm transition-colors shadow-soft"
+              disabled={outOfStock}
+              className="w-full py-3 px-6 rounded-2xl bg-charcoal-700 hover:bg-charcoal-900 disabled:opacity-50 text-white font-bold text-xs sm:text-sm transition-colors shadow-soft cursor-pointer"
             >
               Instant Buy Now &rarr;
             </button>
+
+            {/* Secondary Option: Order via WhatsApp */}
+            {activeVariant && (
+              <WhatsAppOrderButton
+                sourceMode="PRODUCT"
+                items={[
+                  {
+                    variantId: activeVariant.id,
+                    sku: activeVariant.sku,
+                    quantity,
+                    title: product.title,
+                    price: displayPrice,
+                  },
+                ]}
+                productUrl={canonicalUrl}
+                disabled={outOfStock || activeVariant.stock < quantity}
+                label={outOfStock ? 'Variant Out of Stock' : 'Order via WhatsApp'}
+              />
+            )}
 
             {/* Secondary Marketplace CTA: Flipkart */}
             {product.flipkartUrl && (
@@ -316,6 +374,12 @@ export default function ProductDetailClient({ product, relatedProducts }: Produc
                 href={product.flipkartUrl}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
+                onClick={() =>
+                  trackGaEvent('flipkart_product_click', {
+                    item_id: product.sku,
+                    item_name: product.title,
+                  })
+                }
                 className="w-full py-3 px-6 rounded-2xl border-2 border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-950 font-bold text-xs sm:text-sm transition-all shadow-xs flex items-center justify-center gap-2 group"
               >
                 <ShoppingBag className="w-4 h-4 text-amber-600 group-hover:scale-105 transition-transform" />

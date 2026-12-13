@@ -2,8 +2,10 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import SafeImage from '@/components/ui/SafeImage';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
+import { buildArticleJsonLd, buildPageMetadata } from '@/lib/seo';
 import { BLOG_POSTS } from '../page';
-import { ArrowLeft, Calendar, Clock, User, Share2, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, User, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export function generateStaticParams() {
   return BLOG_POSTS.map((post) => ({
@@ -13,11 +15,21 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: { params: { slug: string } }) {
   const post = BLOG_POSTS.find((p) => p.slug === params.slug);
-  if (!post) return { title: 'Article Not Found | Little Cuckoo' };
-  return {
+  if (!post) {
+    return buildPageMetadata({
+      title: 'Article Not Found',
+      description: 'Requested Little Cuckoo Journal article not found.',
+      path: `/blog/${params.slug}`,
+      noIndex: true,
+    });
+  }
+  return buildPageMetadata({
     title: `${post.title} | Little Cuckoo Journal`,
     description: post.excerpt,
-  };
+    path: `/blog/${post.slug}`,
+    image: post.image,
+    type: 'article',
+  });
 }
 
 export default function BlogPostDetail({ params }: { params: { slug: string } }) {
@@ -25,9 +37,21 @@ export default function BlogPostDetail({ params }: { params: { slug: string } })
   if (!post) notFound();
 
   const otherPosts = BLOG_POSTS.filter((p) => p.slug !== post.slug).slice(0, 2);
+  const articleJsonLd = buildArticleJsonLd(post);
 
   return (
     <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+      />
+      <Breadcrumbs
+        items={[
+          { name: 'Home', path: '/' },
+          { name: 'Journal', path: '/blog' },
+          { name: post.title, path: `/blog/${post.slug}` },
+        ]}
+      />
       {/* Back button */}
       <div>
         <Link
@@ -114,6 +138,22 @@ export default function BlogPostDetail({ params }: { params: { slug: string } })
         <p>
           At Little Cuckoo, every piece of fabric is inspected by hand before cutting. We refuse shortcuts: we use flatlock seams that sit flush against the skin, printed inner neck tags instead of scratchy woven labels, and nickel-free YKK snap fasteners tested for lead safety.
         </p>
+
+        <div className="pt-4 flex flex-wrap gap-3">
+          <Link
+            href="/shop?category=newborn-essentials"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-strawberry-400 hover:bg-strawberry-500 text-white text-xs font-bold shadow-pill transition-colors"
+          >
+            <span>Shop Newborn Essentials</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            href="/shop?category=rompers-and-bodysuits"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-vanilla-200 hover:bg-vanilla-300 text-charcoal-700 text-xs font-bold transition-colors"
+          >
+            <span>Explore Organic Rompers</span>
+          </Link>
+        </div>
       </div>
 
       {/* Related Articles */}

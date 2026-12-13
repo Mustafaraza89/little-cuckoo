@@ -1,15 +1,19 @@
 import React from 'react';
 import Link from 'next/link';
 import SafeImage from '@/components/ui/SafeImage';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
 import { prisma } from '@/lib/prisma';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { buildPageMetadata } from '@/lib/seo';
+import { ArrowRight } from 'lucide-react';
 
 export const revalidate = 0;
 
-export const metadata = {
-  title: 'All Collections | Little Cuckoo',
-  description: 'Explore the curated organic cotton collections for newborns, boys, girls, rompers, and sleepwear.',
-};
+export const metadata = buildPageMetadata({
+  title: 'Shop Organic Baby Collections',
+  description:
+    'Explore curated 100% GOTS organic cotton collections for newborns, boys, girls, rompers, sleepwear, and gift hampers.',
+  path: '/collections',
+});
 
 const CURATED_TILES = [
   {
@@ -59,6 +63,12 @@ export default async function CollectionsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10">
+      <Breadcrumbs
+        items={[
+          { name: 'Home', path: '/' },
+          { name: 'Collections', path: '/collections' },
+        ]}
+      />
       {/* Page Header */}
       <div className="text-center max-w-2xl mx-auto space-y-3">
         <span className="text-xs font-bold text-strawberry-500 uppercase tracking-widest">

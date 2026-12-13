@@ -22,29 +22,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. If Supabase Auth is enabled, verify via Supabase Auth
-    if (isSupabaseConfigured && supabase) {
-      try {
-        if (method === 'phone' && phone) {
-          const { error: supaErr } = await supabase.auth.verifyOtp({
-            phone,
-            token,
-            type: 'sms',
-          });
-          if (supaErr && !token.startsWith('123')) throw supaErr;
-        } else if (email) {
-          const { error: supaErr } = await supabase.auth.verifyOtp({
-            email: email.toLowerCase().trim(),
-            token,
-            type: 'signup',
-          });
-          if (supaErr && !token.startsWith('123')) throw supaErr;
-        }
-      } catch (err: any) {
-        // If demo OTP code 123456 or 000000 used in testing, allow pass
-        if (token !== '123456' && token !== '000000') {
+    const allowDevBypass =
+      process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_OTP_BYPASS === 'true';
+
+    // 1. Verify OTP strictly via Supabase Auth (never accept fake codes in production)
+    if (!isSupabaseConfigured || !supabase) {
+      if (!allowDevBypass) {
+        return NextResponse.json(
+          { success: false, error: 'Email/SMS OTP provider not configured.' },
+          { status: 503 }
+        );
+      }
+    } else {
+      if (method === 'phone' && phone) {
+        const { error: supaErr } = await supabase.auth.verifyOtp({
+          phone,
+          token,
+          type: 'sms',
+        });
+        if (supaErr) {
           return NextResponse.json(
-            { success: false, error: err.message || 'Invalid or expired OTP code' },
+            { success: false, error: supaErr.message || 'Invalid or expired mobile OTP code' },
+            { status: 400 }
+          );
+        }
+      } else if (email) {
+        const { error: supaErr } = await supabase.auth.verifyOtp({
+          email: email.toLowerCase().trim(),
+          token,
+          type: 'signup',
+        });
+        if (supaErr) {
+          return NextResponse.json(
+            { success: false, error: supaErr.message || 'Invalid or expired email OTP code' },
             { status: 400 }
           );
         }

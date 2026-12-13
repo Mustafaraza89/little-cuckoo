@@ -18,6 +18,7 @@ import {
 import { useCart } from '@/context/CartContext';
 import { formatPrice } from '@/lib/utils';
 import { BRAND } from '@/lib/constants';
+import WhatsAppOrderButton from '@/components/whatsapp/WhatsAppOrderButton';
 
 export default function CartDrawer() {
   const {
@@ -293,14 +294,30 @@ export default function CartDrawer() {
               </div>
 
               {/* Mobile-First Accessible Checkout CTA */}
-              <Link
-                href="/checkout"
-                onClick={closeCart}
-                className="w-full min-h-[48px] py-3.5 px-5 rounded-full bg-strawberry-400 hover:bg-strawberry-500 active:bg-strawberry-600 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-pill transition-all transform active:scale-[0.98]"
-              >
-                <span>Proceed to Checkout</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              <div className="space-y-2">
+                <Link
+                  href="/checkout"
+                  onClick={closeCart}
+                  className="w-full min-h-[48px] py-3.5 px-5 rounded-full bg-strawberry-400 hover:bg-strawberry-500 active:bg-strawberry-600 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-pill transition-all transform active:scale-[0.98]"
+                >
+                  <span>Proceed to Checkout</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+
+                <WhatsAppOrderButton
+                  sourceMode="CART"
+                  items={items.map((i) => ({
+                    variantId: i.variantId,
+                    sku: i.sku,
+                    quantity: i.quantity,
+                    title: i.title,
+                    price: i.price,
+                  }))}
+                  couponCode={couponCode}
+                  label="Order Cart via WhatsApp"
+                  className="py-2.5 rounded-full"
+                />
+              </div>
             </div>
           )}
         </div>

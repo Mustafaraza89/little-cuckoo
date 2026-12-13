@@ -21,8 +21,16 @@ import {
 } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
 import { BRAND } from '@/lib/constants';
+import { buildPageMetadata } from '@/lib/seo';
 
 export const revalidate = 0; // Fresh database synchronization
+
+export const metadata = buildPageMetadata({
+  title: 'Little Cuckoo | Premium Baby Clothing & Newborn Essentials',
+  description:
+    'Thoughtfully crafted 100% GOTS organic cotton baby clothing, rompers, sleepsuits, and newborn gift sets crafted in Rajkot, Gujarat by Anant Garments.',
+  path: '/',
+});
 
 export default async function HomePage() {
   let categories: any[] = [];

@@ -1,8 +1,11 @@
 import React from 'react';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/ui/ProductCard';
-import { SlidersHorizontal, ChevronRight, X } from 'lucide-react';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
+import { buildPageMetadata } from '@/lib/seo';
+import { SlidersHorizontal, X } from 'lucide-react';
 
 export const revalidate = 0;
 
@@ -17,6 +20,35 @@ interface ShopPageProps {
     maxPrice?: string;
     badge?: string;
   };
+}
+
+export async function generateMetadata({ searchParams }: ShopPageProps): Promise<Metadata> {
+  const categorySlug = searchParams?.category;
+  if (categorySlug) {
+    try {
+      const cat = await prisma.category.findUnique({ where: { slug: categorySlug } });
+      if (cat) {
+        return buildPageMetadata({
+          title: cat.seoTitle || `${cat.name} | Organic Baby Clothing`,
+          description:
+            cat.seoDescription ||
+            cat.description ||
+            `Shop gentle ${cat.name} crafted from 100% organic cotton at Little Cuckoo.`,
+          path: `/shop?category=${encodeURIComponent(cat.slug)}`,
+          image: cat.imageUrl,
+        });
+      }
+    } catch {
+      // Fallback metadata below
+    }
+  }
+
+  return buildPageMetadata({
+    title: 'Shop Organic Baby Collections',
+    description:
+      'Browse certified organic cotton rompers, kimono newborn sets, bamboo sleepsuits, and baby gift hampers.',
+    path: '/shop',
+  });
 }
 
 export default async function ShopPage({ searchParams }: ShopPageProps) {
@@ -98,17 +130,15 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs text-cocoa-500 mb-6">
-        <Link href="/" className="hover:text-strawberry-500">Home</Link>
-        <ChevronRight className="w-3.5 h-3.5 text-cocoa-300" />
-        <Link href="/shop" className="hover:text-strawberry-500">Shop</Link>
-        {activeCategory && (
-          <>
-            <ChevronRight className="w-3.5 h-3.5 text-cocoa-300" />
-            <span className="font-semibold text-charcoal-700">{activeCategory.name}</span>
-          </>
-        )}
-      </nav>
+      <Breadcrumbs
+        items={[
+          { name: 'Home', path: '/' },
+          { name: 'Shop', path: '/shop' },
+          ...(activeCategory
+            ? [{ name: activeCategory.name, path: `/shop?category=${activeCategory.slug}` }]
+            : []),
+        ]}
+      />
 
       {/* Title & Filter Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-cocoa-500/10">

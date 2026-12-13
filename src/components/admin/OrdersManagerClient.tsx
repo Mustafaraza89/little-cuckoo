@@ -2,22 +2,27 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ShoppingBag, Truck, ExternalLink, Check, AlertCircle } from 'lucide-react';
+import { ShoppingBag, Truck, ExternalLink, Check, AlertCircle, MessageCircle } from 'lucide-react';
 import { formatPrice, formatDate } from '@/lib/utils';
 
 export default function OrdersManagerClient({ initialOrders }: { initialOrders: any[] }) {
   const [orders, setOrders] = useState(initialOrders);
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [filterSource, setFilterSource] = useState('ALL');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const filtered = filterStatus === 'ALL'
-    ? orders
-    : orders.filter((o) => o.status === filterStatus);
+  const filtered = orders.filter((o) => {
+    const matchStatus = filterStatus === 'ALL' || o.status === filterStatus;
+    const matchSource = filterSource === 'ALL' || (o.orderSource || 'WEBSITE') === filterSource;
+    return matchStatus && matchSource;
+  });
 
   const handleStatusChange = async (orderNumber: string, newStatus: string) => {
     setUpdatingId(orderNumber);
     setSuccessMsg('');
+    setErrorMsg('');
     try {
       const res = await fetch(`/api/orders/${orderNumber}`, {
         method: 'PUT',
@@ -29,9 +34,11 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
         setOrders((prev) => prev.map((o) => (o.orderNumber === orderNumber ? { ...o, status: newStatus } : o)));
         setSuccessMsg(`Order ${orderNumber} updated to ${newStatus}`);
         setTimeout(() => setSuccessMsg(''), 3000);
+      } else {
+        setErrorMsg(data.error || `Could not update ${orderNumber}`);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Status update failed');
     } finally {
       setUpdatingId(null);
     }
@@ -54,28 +61,54 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
 
   return (
     <div className="space-y-6">
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-2 text-xs">
-        {['ALL', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setFilterStatus(s)}
-            className={`px-3 py-1.5 rounded-full font-bold border transition-colors ${
-              filterStatus === s
-                ? 'bg-strawberry-400 text-white border-strawberry-400 shadow-xs'
-                : 'bg-white text-cocoa-700 border-cocoa-500/20 hover:border-strawberry-300'
-            }`}
-          >
-            {s}
-          </button>
-        ))}
+      {/* Order Source & Status Filter Tabs */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2 text-xs">
+          {['ALL', 'WEBSITE', 'WHATSAPP', 'MANUAL'].map((src) => (
+            <button
+              key={src}
+              type="button"
+              onClick={() => setFilterSource(src)}
+              className={`px-3 py-1.5 rounded-full font-bold border transition-colors cursor-pointer ${
+                filterSource === src
+                  ? 'bg-charcoal-700 text-white border-charcoal-700'
+                  : 'bg-white text-cocoa-700 border-cocoa-500/20 hover:border-charcoal-400'
+              }`}
+            >
+              Source: {src}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          {['ALL', 'REQUEST_CREATED', 'AWAITING_CONFIRMATION', 'AWAITING_PAYMENT', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setFilterStatus(s)}
+              className={`px-3 py-1.5 rounded-full font-bold border transition-colors cursor-pointer ${
+                filterStatus === s
+                  ? 'bg-strawberry-400 text-white border-strawberry-400 shadow-xs'
+                  : 'bg-white text-cocoa-700 border-cocoa-500/20 hover:border-strawberry-300'
+              }`}
+            >
+              {s.replace(/_/g, ' ')}
+            </button>
+          ))}
+        </div>
       </div>
 
       {successMsg && (
         <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
           <Check className="w-4 h-4 text-emerald-600" />
           <span>{successMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -99,7 +132,17 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
                 <tr key={o.id} className="hover:bg-vanilla-50 transition-colors">
                   <td className="py-3 px-4">
                     <span className="font-mono font-bold text-strawberry-600 block">{o.orderNumber}</span>
-                    <span className="text-[11px] text-cocoa-500">{formatDate(o.createdAt)}</span>
+                    <span className="text-[11px] text-cocoa-500 block">{formatDate(o.createdAt)}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        o.orderSource === 'WHATSAPP'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-vanilla-200 text-charcoal-700'
+                      }`}
+                    >
+                      {o.orderSource === 'WHATSAPP' && <MessageCircle className="w-3 h-3" />}
+                      {o.orderSource || 'WEBSITE'}
+                    </span>
                   </td>
 
                   <td className="py-3 px-4">
@@ -136,6 +179,9 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
                       onChange={(e) => handleStatusChange(o.orderNumber, e.target.value)}
                       className="px-2.5 py-1 rounded-xl border border-cocoa-500/20 bg-white text-xs font-bold text-charcoal-700 focus:outline-none focus:border-strawberry-400"
                     >
+                      <option value="REQUEST_CREATED">REQUEST CREATED</option>
+                      <option value="AWAITING_CONFIRMATION">AWAITING CONFIRMATION</option>
+                      <option value="AWAITING_PAYMENT">AWAITING PAYMENT</option>
                       <option value="CONFIRMED">CONFIRMED</option>
                       <option value="PROCESSING">PROCESSING</option>
                       <option value="SHIPPED">SHIPPED</option>

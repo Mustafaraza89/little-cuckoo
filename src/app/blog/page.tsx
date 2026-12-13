@@ -1,12 +1,16 @@
 import React from 'react';
 import Link from 'next/link';
 import SafeImage from '@/components/ui/SafeImage';
+import Breadcrumbs from '@/components/ui/Breadcrumbs';
+import { buildPageMetadata } from '@/lib/seo';
 import { Sparkles, Calendar, Clock, ArrowRight, User } from 'lucide-react';
 
-export const metadata = {
+export const metadata = buildPageMetadata({
   title: 'The Little Cuckoo Journal | Baby Care & Organic Lifestyle',
-  description: 'Helpful pediatric guides, organic fabric care, hospital bag checklists, and gentle parenting stories.',
-};
+  description:
+    'Helpful pediatric guides, organic fabric care, hospital bag checklists, and gentle parenting stories from Little Cuckoo.',
+  path: '/blog',
+});
 
 export const BLOG_POSTS = [
   {
@@ -56,6 +60,12 @@ export default function BlogListingPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12">
+      <Breadcrumbs
+        items={[
+          { name: 'Home', path: '/' },
+          { name: 'Journal', path: '/blog' },
+        ]}
+      />
       {/* Header */}
       <div className="text-center max-w-2xl mx-auto space-y-3">
         <span className="text-xs font-bold text-strawberry-500 uppercase tracking-widest">

@@ -28,7 +28,8 @@ import {
   Image as ImageIcon,
   Star,
   BarChart3,
-  ShieldAlert
+  ShieldAlert,
+  MessageSquare
 } from 'lucide-react';
 import { BRAND } from '@/lib/constants';
 
@@ -39,6 +40,7 @@ const ADMIN_NAV = [
   { label: 'Orders & Shipments', href: '/admin/orders', icon: ShoppingBag },
   { label: 'Inventory & Stock', href: '/admin/inventory', icon: Layers },
   { label: 'Customers', href: '/admin/customers', icon: Users },
+  { label: 'Customer Enquiries', href: '/admin/enquiries', icon: MessageSquare },
   { label: 'Homepage CMS', href: '/admin/cms', icon: Sliders },
   { label: 'Media Library', href: '/admin/media', icon: ImageIcon },
   { label: 'Coupons & Discounts', href: '/admin/coupons', icon: Ticket },

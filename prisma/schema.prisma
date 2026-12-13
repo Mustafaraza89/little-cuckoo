@@ -48,49 +48,54 @@ model Address {
 }
 
 model Category {
-  id          String     @id @default(cuid())
-  name        String
-  slug        String     @unique
-  description String?
-  imageUrl    String?
-  bannerUrl   String?
-  parentId    String?
-  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
-  children    Category[] @relation("CategoryHierarchy")
-  sortOrder   Int        @default(0)
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id             String     @id @default(cuid())
+  name           String
+  slug           String     @unique
+  description    String?
+  seoTitle       String?
+  seoDescription String?
+  imageUrl       String?
+  bannerUrl      String?
+  parentId       String?
+  parent         Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children       Category[] @relation("CategoryHierarchy")
+  sortOrder      Int        @default(0)
+  isActive       Boolean    @default(true)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
-  products    Product[]
+  products       Product[]
 }
 
 model Product {
-  id               String           @id @default(cuid())
-  title            String
-  slug             String           @unique
-  sku              String           @unique
-  description      String
-  shortDescription String?
-  fabricDetails    String?          // e.g. "100% GOTS Certified Combed Organic Cotton"
-  careInstructions String?          // e.g. "Machine wash cold with like colors, gentle cycle"
-  ageGroup         String?          // e.g. "0-24 Months"
-  gender           String           @default("UNISEX") // BOY, GIRL, UNISEX
-  regularPrice     Float
-  salePrice        Float?
-  isFeatured       Boolean          @default(false)
-  isNewArrival     Boolean          @default(false)
-  isBestSeller     Boolean          @default(false)
-  status           String           @default("PUBLISHED") // DRAFT, PUBLISHED, ARCHIVED
-  hsnCode          String           @default("6111")      // NIC 14101 baby clothing
-  taxPercent       Float            @default(5.0)         // 5% or 12%
-  rating           Float            @default(5.0)
-  reviewCount      Int              @default(0)
-  flipkartUrl      String?          // e.g. "https://www.flipkart.com/..."
-  flipkartListingLabel String?      // e.g. "Also on Flipkart"
+  id                     String           @id @default(cuid())
+  title                  String
+  slug                   String           @unique
+  sku                    String           @unique
+  description            String
+  shortDescription       String?
+  seoTitle               String?
+  seoDescription         String?
+  ogImageUrl             String?
+  fabricDetails          String?          // e.g. "100% GOTS Certified Combed Organic Cotton"
+  careInstructions       String?          // e.g. "Machine wash cold with like colors, gentle cycle"
+  ageGroup               String?          // e.g. "0-24 Months"
+  gender                 String           @default("UNISEX") // BOY, GIRL, UNISEX
+  regularPrice           Float
+  salePrice              Float?
+  isFeatured             Boolean          @default(false)
+  isNewArrival           Boolean          @default(false)
+  isBestSeller           Boolean          @default(false)
+  status                 String           @default("PUBLISHED") // DRAFT, PUBLISHED, ARCHIVED
+  hsnCode                String           @default("6111")      // NIC 14101 baby clothing
+  taxPercent             Float            @default(5.0)         // 5% or 12%
+  rating                 Float            @default(5.0)
+  reviewCount            Int              @default(0)
+  flipkartUrl            String?          // e.g. "https://www.flipkart.com/..."
+  flipkartListingLabel   String?          // e.g. "Also on Flipkart"
   flipkartLastVerifiedAt DateTime?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
 
   categoryId       String
   category         Category         @relation(fields: [categoryId], references: [id])
@@ -185,11 +190,15 @@ model Order {
   couponCode      String?
 
   // State
-  status          String      @default("PENDING") // PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURN_REQUESTED, REFUNDED
-  paymentMethod   String      @default("RAZORPAY") // RAZORPAY, COD
-  paymentStatus   String      @default("PENDING")  // PENDING, PAID, FAILED, REFUNDED
+  status          String      @default("PENDING") // PENDING, REQUEST_CREATED, AWAITING_CONFIRMATION, AWAITING_PAYMENT, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURN_REQUESTED, REFUNDED
+  orderSource     String      @default("WEBSITE") // WEBSITE, WHATSAPP, MANUAL
+  paymentMethod   String      @default("RAZORPAY") // RAZORPAY, COD, WHATSAPP, YOUPI_PG
+  paymentProvider String?
+  paymentStatus   String      @default("PENDING")  // PENDING, PROCESSING, PAID, FAILED, EXPIRED, CANCELLED, REFUNDED
+  paymentVerifiedAt DateTime?
   razorpayOrderId String?
   razorpayPaymentId String?
+  whatsappMessage String?
 
   trackingNumber  String?
   courierName     String?     // Delhivery, Bluedart, IndiaPost, Shiprocket
@@ -304,4 +313,31 @@ model AuditLog {
   details     String?  // JSON description
   ipAddress   String?
   createdAt   DateTime @default(now())
+}
+
+model ContactEnquiry {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  subject     String
+  orderNumber String?
+  message     String
+  status      String   @default("PENDING") // PENDING, RESOLVED
+  adminNotes  String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RedirectRule {
+  id              String   @id @default(cuid())
+  sourcePath      String   @unique
+  destinationPath String
+  statusCode      Int      @default(301)
+  isActive        Boolean  @default(true)
+  hitCount        Int      @default(0)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }

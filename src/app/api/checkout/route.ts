@@ -3,17 +3,19 @@ import { prisma } from '@/lib/prisma';
 import { getUserFromRequest } from '@/lib/auth';
 import { generateOrderNumber, generateInvoiceNumber } from '@/lib/utils';
 import { BRAND } from '@/lib/constants';
+import { getStoreSettings } from '@/lib/site-config';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
+    const settings = await getStoreSettings();
     const body = await req.json();
     const {
       items,
       shippingAddress,
-      paymentMethod = 'RAZORPAY', // RAZORPAY or COD
+      paymentMethod = 'COD', // COD | RAZORPAY | YOUPI_PG
       couponCode,
       notes,
     } = body;
@@ -24,6 +26,25 @@ export async function POST(req: NextRequest) {
 
     if (!shippingAddress || !shippingAddress.fullName || !shippingAddress.phone || !shippingAddress.street || !shippingAddress.city || !shippingAddress.postalCode) {
       return NextResponse.json({ success: false, error: 'Please provide a complete shipping address' }, { status: 400 });
+    }
+
+    // Security Gate: Never allow unverified online payments to mark order PAID or CONFIRMED
+    if (paymentMethod !== 'COD') {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Online payment verification must complete via verified gateway webhook/signature first. Please use Cash on Delivery (COD) or Order via WhatsApp.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!settings.payment.codEnabled) {
+      return NextResponse.json(
+        { success: false, error: 'Cash on Delivery is currently disabled.' },
+        { status: 403 }
+      );
     }
 
     // 1. Re-validate items and stock from DB
@@ -83,7 +104,9 @@ export async function POST(req: NextRequest) {
     }
 
     // 4. Shipping Fee
-    const shippingFee = computedSubtotal >= BRAND.freeShippingThreshold ? 0 : BRAND.standardShippingFee;
+    const freeThreshold = settings.shippingTax.freeShippingThreshold || BRAND.freeShippingThreshold;
+    const stdShippingFee = settings.shippingTax.standardShippingFee ?? BRAND.standardShippingFee;
+    const shippingFee = computedSubtotal >= freeThreshold ? 0 : stdShippingFee;
 
     // 5. Taxes (5% GST inclusive)
     const taxableAmount = Math.max(0, computedSubtotal - computedDiscount);
@@ -109,13 +132,12 @@ export async function POST(req: NextRequest) {
           shippingFee,
           taxAmount,
           totalAmount,
-          couponCode: couponCode || (paymentMethod === 'RAZORPAY' ? 'PREPAID5' : null),
+          couponCode: couponCode || null,
           status: 'CONFIRMED',
-          paymentMethod,
-          paymentStatus: paymentMethod === 'RAZORPAY' ? 'PAID' : 'PENDING',
-          razorpayOrderId: paymentMethod === 'RAZORPAY' ? `order_${Date.now()}` : null,
-          razorpayPaymentId: paymentMethod === 'RAZORPAY' ? `pay_${Date.now()}` : null,
-          courierName: 'Delhivery',
+          orderSource: 'WEBSITE',
+          paymentMethod: 'COD',
+          paymentStatus: 'PENDING',
+          courierName: settings.shippingTax.primaryCourier || 'Delhivery',
           adminNotes: notes || null,
           items: {
             create: validatedItems.map((vi) => ({

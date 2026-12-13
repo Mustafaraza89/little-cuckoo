@@ -2,73 +2,98 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { CartProvider } from '@/context/CartContext';
 import { WishlistProvider } from '@/context/WishlistContext';
+import { StoreSettingsProvider } from '@/context/StoreSettingsContext';
 import AppShell from '@/components/layout/AppShell';
-import { BRAND } from '@/lib/constants';
+import GoogleAnalytics from '@/components/seo/GoogleAnalytics';
+import { getSiteUrl, getStoreSettings } from '@/lib/site-config';
+import { buildOrganizationJsonLd, resolveAbsoluteImageUrl } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
-  title: {
-    default: 'Little Cuckoo — Made for Little Wonders | Premium Organic Baby Clothing',
-    template: '%s | Little Cuckoo',
-  },
-  description: 'Pure 100% GOTS certified combed organic cotton baby apparel. Hypoallergenic, kind to sensitive skin, and crafted with love in Rajkot, Gujarat by Anant Garments.',
-  keywords: [
-    'baby clothes',
-    'organic baby clothing',
-    'newborn rompers',
-    'baby gift sets',
-    'GOTS organic cotton babywear',
-    'Little Cuckoo',
-    'Anant Garments',
-    'Rajkot',
-  ],
-  themeColor: '#FFF8ED',
-  authors: [{ name: 'ANANT GARMENTS', url: 'https://littlecuckoo.com' }],
-  creator: 'ANANT GARMENTS, Rajkot',
-  publisher: 'Little Cuckoo',
-  openGraph: {
-    title: 'Little Cuckoo — Made for Little Wonders',
-    description: 'Wholesome, silky-soft organic baby clothes designed to protect delicate newborn skin.',
-    url: 'https://littlecuckoo.com',
-    siteName: 'Little Cuckoo',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=1200&q=80',
-        width: 1200,
-        height: 630,
-        alt: 'Little Cuckoo Organic Baby Collection',
-      },
-    ],
-    locale: 'en_IN',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Little Cuckoo — Made for Little Wonders',
-    description: '100% GOTS organic cotton baby apparel crafted in Rajkot, Gujarat.',
-    images: ['https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=1200&q=80'],
-  },
-  icons: {
-    icon: '/favicon.svg',
-    shortcut: '/favicon.svg',
-    apple: '/favicon.svg',
-  },
-  manifest: '/manifest.json',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const siteUrl = getSiteUrl();
+  const settings = await getStoreSettings();
+  const isStaging = process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production';
+  const allowIndex = !isStaging && settings.seo.allowIndexing !== false;
 
-export default function RootLayout({
+  const ogImage = resolveAbsoluteImageUrl(settings.seo.defaultOgImage || '/opengraph-image');
+
+  return {
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: settings.seo.defaultTitle || 'Little Cuckoo | Premium Baby Clothing & Newborn Essentials',
+      template: settings.seo.titleTemplate || '%s | Little Cuckoo',
+    },
+    description: settings.seo.defaultDescription,
+    keywords: settings.seo.defaultKeywords
+      ? settings.seo.defaultKeywords.split(',').map((k) => k.trim())
+      : ['organic baby clothing', 'newborn essentials', 'Little Cuckoo'],
+    themeColor: '#FFF8ED',
+    authors: [{ name: settings.brand.legalName, url: siteUrl }],
+    creator: `${settings.brand.legalName}, ${settings.brand.city}`,
+    publisher: settings.general.siteName,
+    robots: allowIndex
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
+    verification: settings.searchConsole.googleSiteVerification
+      ? { google: settings.searchConsole.googleSiteVerification }
+      : undefined,
+    openGraph: {
+      title: settings.seo.defaultTitle,
+      description: settings.seo.defaultDescription,
+      url: siteUrl,
+      siteName: settings.general.siteName,
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: `${settings.general.siteName} — ${settings.general.tagline}`,
+        },
+      ],
+      locale: 'en_IN',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: settings.seo.defaultTitle,
+      description: settings.seo.defaultDescription,
+      images: [ogImage],
+    },
+    icons: {
+      icon: '/favicon.svg',
+      shortcut: '/favicon.svg',
+      apple: '/favicon.svg',
+    },
+    manifest: '/manifest.json',
+  };
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const settings = await getStoreSettings();
+  const orgJsonLd = buildOrganizationJsonLd();
+
   return (
     <html lang="en">
       <body className="antialiased bg-vanilla-100 text-charcoal-700">
-        <CartProvider>
-          <WishlistProvider>
-            <AppShell>{children}</AppShell>
-          </WishlistProvider>
-        </CartProvider>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+        />
+        <StoreSettingsProvider settings={settings}>
+          <CartProvider>
+            <WishlistProvider>
+              <AppShell>{children}</AppShell>
+            </WishlistProvider>
+          </CartProvider>
+        </StoreSettingsProvider>
+        <GoogleAnalytics
+          measurementId={settings.analytics.gaMeasurementId}
+          enabled={settings.analytics.gaEnabled}
+          consentRequired={settings.analytics.consentRequired}
+        />
       </body>
     </html>
   );

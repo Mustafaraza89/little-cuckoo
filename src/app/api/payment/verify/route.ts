@@ -24,8 +24,10 @@ export async function POST(req: NextRequest) {
 
       verified = expectedSignature === razorpaySignature;
     } else {
-      // Mock / Dev payment verification
-      verified = true;
+      return NextResponse.json(
+        { success: false, error: 'Payment gateway signature or server secret missing; cannot mark order paid.' },
+        { status: 400 }
+      );
     }
 
     if (!verified) {
