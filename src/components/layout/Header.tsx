@@ -347,6 +347,7 @@ export default function Header({
 
               {/* Shopping Bag Pill */}
               <button
+                id="header-cart-btn"
                 type="button"
                 onClick={onOpenCart}
                 className={`flex items-center gap-1.5 sm:gap-2 bg-strawberry-400 hover:bg-strawberry-500 text-white rounded-full py-1.5 px-2.5 sm:px-3.5 shadow-pill transition-all transform active:scale-95 ${

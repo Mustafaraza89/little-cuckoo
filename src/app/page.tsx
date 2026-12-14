@@ -4,6 +4,8 @@ import SafeImage from '@/components/ui/SafeImage';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/ui/ProductCard';
 import NewsletterSection from '@/components/home/NewsletterSection';
+import RotatingGarmentHero, { HeroProductItem } from '@/components/home/RotatingGarmentHero';
+import { getStoreSettings } from '@/lib/site-config';
 import { 
   Sparkles, 
   ArrowRight, 
@@ -37,10 +39,12 @@ export default async function HomePage() {
   let featuredProducts: any[] = [];
   let newArrivals: any[] = [];
   let bestSellers: any[] = [];
+  let heroRingProductsRaw: any[] = [];
   let reviews: any[] = [];
   let cmsHero: any = null;
   let cmsBrandStory: any = null;
   let cmsLifestyle: any = null;
+  const storeSettings = await getStoreSettings();
 
   try {
     const results = await Promise.all([
@@ -77,6 +81,16 @@ export default async function HomePage() {
           variants: true,
         },
       }),
+      prisma.product.findMany({
+        where: { status: 'PUBLISHED' },
+        take: 6,
+        orderBy: [{ isFeatured: 'desc' }, { updatedAt: 'desc' }],
+        include: {
+          category: true,
+          images: { orderBy: { sortOrder: 'asc' } },
+          variants: { orderBy: [{ size: 'asc' }, { colorName: 'asc' }] },
+        },
+      }),
       prisma.review.findMany({
         where: { isApproved: true },
         take: 3,
@@ -92,23 +106,37 @@ export default async function HomePage() {
     featuredProducts = results[1];
     newArrivals = results[2];
     bestSellers = results[3];
-    reviews = results[4];
-    cmsHero = results[5];
-    cmsBrandStory = results[6];
-    cmsLifestyle = results[7];
+    heroRingProductsRaw = results[4];
+    reviews = results[5];
+    cmsHero = results[6];
+    cmsBrandStory = results[7];
+    cmsLifestyle = results[8];
   } catch (err) {
     console.warn('[HomePage] Database query resilient fallback:', err);
   }
 
-  // Lead anchor product for hero floating card
-  const heroAnchorProduct = featuredProducts[0] || bestSellers[0] || {
-    id: 'hero-anchor',
-    title: 'CloudSoft Organic Cotton Ribbed Romper',
-    slug: 'cloudsoft-organic-cotton-ribbed-romper',
-    regularPrice: 899,
-    salePrice: 699,
-    images: [{ url: '/images/products/cloudsoft_ribbed_romper.jpg' }],
-  };
+  const heroRingProducts: HeroProductItem[] = heroRingProductsRaw.map((p) => ({
+    id: p.id,
+    title: p.title,
+    slug: p.slug,
+    sku: p.sku,
+    categoryName: p.category?.name || 'Organic Basics',
+    description: p.shortDescription || p.description || '',
+    price: p.salePrice || p.regularPrice,
+    regularPrice: p.regularPrice,
+    images:
+      p.images && p.images.length > 0
+        ? p.images.map((img: any) => img.url)
+        : ['/images/products/cloudsoft_ribbed_romper.jpg'],
+    variants: (p.variants || []).map((v: any) => ({
+      id: v.id,
+      sku: v.sku,
+      size: v.size,
+      colorName: v.colorName,
+      colorHex: v.colorHex,
+      stock: v.stock,
+    })),
+  }));
 
   // Section A Categories: "Shop Their Little World"
   const CATEGORY_TILES = [
@@ -231,136 +259,19 @@ export default async function HomePage() {
   return (
     <div className="space-y-16 sm:space-y-24 pb-16">
       {/* =========================================================================
-          HERO SECTION — EDITORIAL BABY FASHION CAMPAIGN
+          HERO SECTION — DYNAMIC ROTATING GARMENT RING (POWERED BY LIVE DB PRODUCTS)
           ========================================================================= */}
-      <section className="relative overflow-hidden pt-4 pb-6 sm:pt-8 sm:pb-12 bg-gradient-to-b from-vanilla-100 via-vanilla-100 to-vanilla-200/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-4xl sm:rounded-5xl bg-gradient-to-br from-vanilla-100 via-vanilla-200/40 to-strawberry-50/40 border border-cocoa-500/10 p-6 sm:p-10 lg:p-14 shadow-soft">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-              
-              {/* Left Column (Approx 48%) — Brand Storytelling & Editorial CTAs */}
-              <div className="lg:col-span-6 space-y-6 text-left">
-                {/* Collection Eyebrow Badge */}
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-strawberry-100/80 border border-strawberry-200 text-strawberry-700 text-xs font-semibold shadow-xs">
-                  <Sparkles className="w-3.5 h-3.5 text-strawberry-400" />
-                  <span>The Ice Cream Pastel Collection 2026</span>
-                </div>
-
-                {/* Primary Editorial Headline */}
-                <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-charcoal-700 leading-tight">
-                  Little Moments. <br />
-                  <span className="text-strawberry-400 italic">Beautifully Dressed.</span>
-                </h1>
-
-                {/* Supporting Description */}
-                <p className="text-xs sm:text-sm lg:text-base text-cocoa-500 leading-relaxed max-w-xl">
-                  Thoughtfully crafted baby essentials, made with gentle fabrics and a whole lot of love. Pure 100% combed organic cotton baby apparel crafted in Rajkot, Gujarat.
-                </p>
-
-                {/* Dual Action CTAs */}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link
-                    href="/shop"
-                    className="py-3.5 px-7 rounded-full bg-strawberry-400 hover:bg-strawberry-500 text-white font-bold text-xs sm:text-sm shadow-pill transition-all transform hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-2"
-                  >
-                    <span>Explore New Collection</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-
-                  <Link
-                    href="/shop?category=newborn-essentials"
-                    className="py-3.5 px-6 rounded-full bg-white hover:bg-vanilla-200 text-charcoal-700 border border-cocoa-500/20 font-bold text-xs sm:text-sm transition-all shadow-xs"
-                  >
-                    Shop Newborn Essentials
-                  </Link>
-                </div>
-
-                {/* Verified Trust Badges */}
-                <div className="pt-4 flex flex-wrap items-center gap-4 sm:gap-6 text-xs text-cocoa-500 border-t border-cocoa-500/10">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>100% GOTS Organic</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Non-Toxic Azo-Free Dyes</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Zero Scratchy Tags</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Right Column (Approx 52%) — High-End Baby Clothing Campaign Photography */}
-              <div className="lg:col-span-6 relative flex items-center justify-center">
-                {/* Main Visual Container */}
-                <div className="relative w-full aspect-4/5 sm:aspect-square lg:aspect-4/5 max-w-lg rounded-3xl sm:rounded-4xl overflow-hidden shadow-lift border-4 border-white bg-vanilla-200">
-                  <SafeImage
-                    src={cmsHero?.imageUrl || '/images/hero/hero_baby_lifestyle.jpg'}
-                    alt="Little Cuckoo Premium Organic Baby Fashion"
-                    fill
-                    priority
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    className="object-cover object-center"
-                  />
-
-                  {/* Soft Vignette Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900/25 via-transparent to-transparent pointer-events-none" />
-
-                  {/* Floating Element 1: Top-Left Organic Cotton Seal */}
-                  <div className="absolute top-4 sm:top-6 left-4 sm:left-6 bg-white/95 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-cocoa-500/10 shadow-card flex items-center gap-2.5 z-20 animate-in fade-in slide-in-from-left duration-300">
-                    <div className="w-8 h-8 rounded-xl bg-mint-100 flex items-center justify-center text-emerald-700 shrink-0">
-                      <Leaf className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-bold text-charcoal-700 leading-none">Organic Cotton</p>
-                      <p className="text-[10px] text-cocoa-500 leading-tight mt-0.5">100% Naturally Soft</p>
-                    </div>
-                  </div>
-
-                  {/* Floating Element 2: Bottom Featured Product Card from Database */}
-                  <div className="absolute bottom-4 sm:bottom-6 left-4 right-4 bg-white/95 backdrop-blur-md p-3 sm:p-3.5 rounded-2xl border border-cocoa-500/10 shadow-lift flex items-center gap-3 z-20">
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-vanilla-200 shrink-0">
-                      <SafeImage
-                        src={heroAnchorProduct.images[0]?.url || '/images/products/cloudsoft_ribbed_romper.jpg'}
-                        alt={heroAnchorProduct.title}
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[9px] font-bold text-strawberry-500 uppercase tracking-wide">Featured Favorite</p>
-                      <h4 className="text-xs font-bold text-charcoal-700 truncate">{heroAnchorProduct.title}</h4>
-                      <p className="text-xs font-bold text-charcoal-700">
-                        {formatPrice(heroAnchorProduct.salePrice || heroAnchorProduct.regularPrice)}{' '}
-                        {heroAnchorProduct.salePrice && (
-                          <span className="line-through text-[10px] text-cocoa-300 font-normal">
-                            {formatPrice(heroAnchorProduct.regularPrice)}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/product/${heroAnchorProduct.slug}`}
-                      className="p-2.5 rounded-xl bg-strawberry-400 hover:bg-strawberry-500 text-white transition-all transform active:scale-95 shadow-xs shrink-0"
-                      aria-label="Shop Featured Baby Style"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </div>
-      </section>
+      <RotatingGarmentHero
+        products={heroRingProducts}
+        siteName={storeSettings.general.siteName}
+        tagline={storeSettings.general.tagline}
+        headline={cmsHero?.title || 'Little Moments. Beautifully Dressed.'}
+      />
 
       {/* =========================================================================
           SECTION A — SHOP THEIR LITTLE WORLD (CATEGORY SHOWCASE)
           ========================================================================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section id="collections-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8">
           <div>
             <span className="text-xs font-bold text-strawberry-500 uppercase tracking-widest">
